@@ -237,6 +237,7 @@ execution as the user running the API".
 | Symptom | Cause and fix |
 |---|---|
 | `cat /proc/self/cgroup` prints `0::/`, or minikube fails with `open memory.max ... No such file` | The cgroup setup did not run. Run `devcontainer-cgroup-init` and open a new terminal. |
+| Podman networking fails with `netavark: nftables error` or `Could not process rule: No such file or directory` | Nested Podman can fail while applying native nftables rules on WSL2. `.devcontainer/containers.conf` sets Netavark's firewall driver to `none` so it does not inject nftables rules. Rebuild the devcontainer so the configuration is copied into the image; this does not require deleting named volumes. |
 | minikube does not start after a container or machine restart: "current system boot ID differs from cached boot ID" | Stale nested-Podman state. `rm -rf /run/containers/networks /run/containers/storage /run/libpod`, `devcontainer-cgroup-init`, then `devcontainer-minikube-start` in a new terminal. If it fails with `volume with name minikube already exists`: `minikube delete; podman network rm -f minikube; sudo podman volume rm -f minikube` and start again (loses the cluster). |
 | VS Code loses the connection after a `podman restart` | Reload the window. |
 | `unsupported UNC path` when the container starts | Set `dev.containers.mountWaylandSocket` to `false`. |
