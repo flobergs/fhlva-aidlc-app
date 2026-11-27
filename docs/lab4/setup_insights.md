@@ -47,6 +47,10 @@ Erster Lauf von `setup-gitops.sh --build-minikube-images latest` mit leerem Mave
 | 14:16 | 18 min | 3 von 5 Images fertig, `statistics-service` in `mvn dependency:go-offline` |
 | 14:23 | 25 min | alle 5 eigenen Images gebaut und in minikube geladen (`Done. In minikube: 5 image(s) with tag latest.`), danach Start von `preload-images.sh` |
 | 14:28 | 29 min | `preload-images.sh`: 3 von 9 Fremd-Images geladen, etwa 1,5–2 min pro Image (Pull und `minikube image load`) |
+| 14:34 | 35 min | Fremd-Images fertig; Stages `staging` und `prod` vorbereitet (Namespace, Secret, PostgreSQL); Flux v2.9.6 installiert und auf den Fork gerichtet; Skript wartet auf die HelmReleases |
+| 14:34 | – | **Skript abgebrochen:** Der Ordnerwechsel in VS Code hat den Devcontainer neu gestartet (siehe unten) |
+| 14:39 | – | minikube nach Abschnitt 1 in [`setup_problems.md`](setup_problems.md) neu gestartet, Cluster-Zustand vollstaendig erhalten |
+| 14:42 | 44 min | beide HelmReleases `READY True` (staging inkl. erfolgreichem Helm-Test) |
 
 Erkenntnisse daraus:
 
@@ -55,6 +59,31 @@ Erkenntnisse daraus:
 - **Fremd-Images (`preload-images.sh`):** Das sind die sieben Flux-Controller, `bitnami/postgresql:latest` und `grafana/k6:2.3.0`. Sie werden einmal in den Podman-Speicher des Devcontainers geholt (ein Volume, das `minikube delete` uebersteht) und dann per `minikube image load` ohne Netzwerk in den Node kopiert. Nach einem spaeteren `minikube delete` entfaellt damit der Download, nur das Laden bleibt.
 - **`kubectl get helmreleases -A` meldet waehrend des Laufs `the server doesn't have a resource type "helmreleases"`.** Das ist kein Fehler: Den Ressourcentyp gibt es erst, wenn das Skript Flux installiert hat, also nach dem Image-Bau und dem Preload.
 - **Die Schaetzung „etwa 20 min“ aus der Kursanleitung gilt hier nur fuer spaetere Laeufe.** Beim ersten Lauf auf diesem Laptop dauerten schon Image-Bau und Preload zusammen mehr als 30 min.
+
+- **Gesamtlaufzeit erster Lauf: etwa 44 min** (inklusive etwa 5 min Unterbrechung). Davon entfielen etwa 25 min auf den Bau der eigenen Images und etwa 10 min auf den Preload der Fremd-Images.
+
+## Devcontainer-Neustart durch Ordnerwechsel in VS Code
+
+Wechselt man in VS Code den geoeffneten Ordner (z. B. auf `docs/lab4` und zurueck), startet VS Code den Devcontainer neu. Dabei sterben alle Prozesse im Container: laufende Skripte wie `setup-gitops.sh` und auch der minikube-Node (kube-apiserver, etcd usw.). Woran man es erkennt:
+
+- `ps -o etime= -p 1` zeigt nur wenige Minuten Laufzeit.
+- `kubectl` meldet `dial tcp 192.168.49.2:8443: i/o timeout`, `minikube status` meldet `connection refused` auf dem SSH-Port.
+- `podman ps` zeigt `minikube` faelschlich noch als `Up` an (veralteter Laufzeit-Zustand unter `/run`).
+
+Reparatur wie in Abschnitt 1 in [`setup_problems.md`](setup_problems.md), ohne `minikube delete`:
+
+```bash
+rm -rf /run/libpod /run/containers/storage /run/containers/networks
+devcontainer-minikube-start --memory=6144
+```
+
+Ergebnis am 2026-11-27: Der Cluster-Zustand blieb vollstaendig erhalten: Flux, Fork-Anbindung, beide Stages, PostgreSQL, die geladenen Images, Ingress, 6 GiB Speicher und auch der DNS-Fix am Podman-Netz (`/etc/containers/networks` uebersteht einen Neustart, nur einen Rebuild nicht). Die Pods starten neu; Flux setzt die unterbrochene Helm-Installation von selbst fort. Den abgebrochenen Rest von `setup-gitops.sh` kann man von Hand nachholen:
+
+```bash
+for s in staging prod; do kubectl -n beer-tracker-$s wait helmrelease/beer-tracker --for=condition=Ready --timeout=20m; done
+```
+
+Vorbeugung: Waehrend lange Skripte laufen, den Ordner in VS Code nicht wechseln; vor einem geplanten Neustart `minikube stop`.
 
 ## Reihenfolge, die funktioniert hat (Variante A)
 
@@ -70,7 +99,7 @@ ls .env secrets/auth-rs256-private-key.pem               # beide vorhanden
 
 ## Offen
 
-- [ ] `setup-gitops.sh` laeuft (gestartet 2026-11-27 ca. 13:58; Stand 14:28: Images fertig, Preload der Fremd-Images laeuft). Erfolgskriterium: Ausgabe `GitOps setup complete. Flux now follows main at https://github.com/…`, danach `kubectl get helmreleases -A` mit `READY True` in jeder Zeile.
+- [x] `setup-gitops.sh` abgeschlossen (2026-11-27, 14:42): `kubectl get helmreleases -A` zeigt fuer `beer-tracker-staging` und `beer-tracker-prod` `READY True`. Die Abschlussmeldung `GitOps setup complete` fehlt, weil das Skript durch den Devcontainer-Neustart abgebrochen und der letzte Warte-Schritt von Hand nachgeholt wurde.
 - [ ] Danach **kein** `minikube delete` mehr bis zum Lab; dort geht es mit Schritt 5 der Anleitung weiter.
 - [ ] Beim naechsten Devcontainer-Rebuild pruefen, ob `firewall_driver = "nftables"` ohne manuelles Kopieren aus dem Image wirkt (`grep firewall_driver /etc/containers/containers.conf`). Achtung: Ein Rebuild verlangt wieder `minikube delete` (Abschnitt 4 in [`setup_problems.md`](setup_problems.md)) und damit Schritte 3–4 neu (etwa 5 min, Images bleiben im Cache).
 - [ ] Optional: DNS-Fix in `devcontainer-minikube-start` einbauen, damit er nach `minikube delete` nicht vergessen wird.

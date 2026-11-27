@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–4 laufen (Variante A, 6 GiB): minikube neu aufgesetzt, DNS-Fix und Ingress aktiv, `setup-gitops.sh` gestartet. Ziel: `kubectl get helmreleases -A` zeigt ueberall `READY True`. Danach im Lab ab Schritt 5. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md).
+Lab 4 Vorarbeit (Schritte 1–4, Variante A, 6 GiB) ist abgeschlossen (2026-11-27): `kubectl get helmreleases -A` zeigt fuer staging und prod `READY True`. Kein `minikube delete` mehr bis zum Lab; dort geht es mit Schritt 5 der Anleitung weiter. Ordnerwechsel in VS Code startet den Devcontainer neu und stoppt minikube; Reparatur ohne Datenverlust siehe setup_insights.md. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md).
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 
