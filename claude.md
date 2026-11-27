@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 selbst weiterfuehren (Deployment auf minikube). Beim naechsten Rebuild pruefen, ob `nftables` aus dem Image heraus ohne manuelles Kopieren nach `/etc/containers/containers.conf` wirkt.
+Lab 4 Schritte 1–4 laufen (Variante A, 6 GiB): minikube neu aufgesetzt, DNS-Fix und Ingress aktiv, `setup-gitops.sh` gestartet. Ziel: `kubectl get helmreleases -A` zeigt ueberall `READY True`. Danach im Lab ab Schritt 5. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_problems.md`](docs/lab4/setup_problems.md), Abschnitt 5.
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 
