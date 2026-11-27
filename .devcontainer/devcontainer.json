@@ -47,5 +47,9 @@
         // Helm: no dedicated extension chosen. The Kubernetes extension above is installed; whether it covers Helm charts was not checked.
       ]
     }
+  },
+
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
   }
 }
