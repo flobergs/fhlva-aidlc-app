@@ -131,10 +131,32 @@ Damit liegt der Fehler nicht beim SSH-Dienst im Node, sondern sehr wahrscheinlic
 
 Die Meldung `Error downloading kic artifacts: not yet implemented` ist nicht der Abbruchgrund: minikube protokolliert anschliessend `Successfully downloaded all kic artifacts`. Auch Speicherlimit und Plattenplatz waren bei den Messungen unauffaellig.
 
-### Wahrscheinliche Ursache und naechster Test
+### Ursache
 
-In [`.devcontainer/containers.conf`](../../.devcontainer/containers.conf) ist `firewall_driver = "none"` gesetzt. Das koennte verhindern, dass Podman die fuer die veroeffentlichte Portweiterleitung benoetigten Firewall-Regeln einrichtet. Aeltere Setup-Notizen beschreiben `firewall_driver = "iptables"` als Workaround fuer verschachteltes Podman; fuer diese konkrete Kombination ist die Aenderung noch nicht verifiziert.
+In [`.devcontainer/containers.conf`](../../.devcontainer/containers.conf) war `firewall_driver = "none"` gesetzt. Damit richtet Netavark keine Firewall-/NAT-Regeln ein, und auf `127.0.0.1` veroeffentlichte Ports werden nicht an den Container weitergeleitet. Der zwischenzeitlich probierte Workaround `firewall_driver = "iptables"` funktioniert mit Netavark 2.x nicht mehr: das iptables-Backend wurde entfernt, jeder Container in einem eigenen Netz scheitert dann mit `netavark: Must provide a valid firewall backend, got iptables`.
 
-Naechster Test: den laufenden minikube-Start abbrechen, den Firewall-Treiber auf `iptables` setzen, den Devcontainer neu bauen und minikube erneut starten. Vorherige Cluster-Daten sichern, falls sie benoetigt werden; `minikube delete` und das Entfernen des Volumes loeschen Cluster-Zustand.
+Gegenprobe am 2026-11-27 (Podman 6.2.0, Netavark 2.1.0, WSL2-Kernel 6.18) mit einem Test-Container in eigenem Netz und `-p 127.0.0.1::8000`:
+
+| `firewall_driver` | Zugriff ueber `127.0.0.1:<port>` |
+|---|---|
+| `none` | keine Antwort |
+| `iptables` | Container startet nicht |
+| `nftables` | HTTP 200 |
+
+Der fruehere Grund fuer `none` (nftables-Fehler bei verschachteltem Podman unter WSL2) trat mit dem aktuellen WSL-Kernel nicht mehr auf.
+
+### Loesung
+
+1. In `.devcontainer/containers.conf` `firewall_driver = "nftables"` setzen. Sofort wirksam ohne Rebuild: `cp -f .devcontainer/containers.conf /etc/containers/containers.conf` (der Rebuild uebernimmt die Datei dauerhaft ins Image).
+2. Alten Cluster entfernen und neu starten: `minikube delete`, dann `devcontainer-minikube-start`. Nach einem Devcontainer-Rebuild ist das ohnehin noetig, weil die Podman-Netzdefinitionen (`/etc/containers/networks`) nicht in einem Volume liegen: der alte Node-Container verweist dann auf das nicht mehr vorhandene Netz `minikube`.
+3. DNS-Fix aus Abschnitt 2 erneut anwenden (`podman network update minikube --dns-add 1.1.1.1 --dns-add 8.8.8.8`).
+
+Verifikation (2026-11-27, alles erfolgreich):
+
+```bash
+P=$(podman port minikube 22/tcp); timeout 5 bash -c "head -c 20 < /dev/tcp/${P%:*}/${P#*:}"   # SSH-2.0-OpenSSH_...
+kubectl get nodes                                                                             # minikube Ready
+for i in 1 2 3 4 5; do minikube ssh -- curl -sSI --max-time 10 https://github.com | head -1; done   # 5x HTTP/2 200
+```
 
 Nach einem fehlgeschlagenen Start entfernt minikube den Node-Container. Deshalb liefern `minikube status` und `minikube logs` danach `no such container`; die Node-Logs muessen waehrend des Starts direkt mit Podman erfasst werden.
