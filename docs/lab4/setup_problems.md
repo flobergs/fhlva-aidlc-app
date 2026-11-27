@@ -111,3 +111,30 @@ Wegen der zahlreichen Netzwerk- und weiteren Setup-Fehlern habe ich die Umgebung
 1. Podman von Version 5 auf Version 6 aktualisieren.
 2. WSL unter Windows aktualisieren.
 3. Podman in WSL neu einrichten.
+
+## 4. minikube erreicht den Node nicht ueber den veroeffentlichten SSH-Port
+
+### Problem
+
+`devcontainer-minikube-start --memory=6144` legt Netzwerk, Volume und Node-Container an. minikube erreicht den Node danach jedoch nicht per SSH und bricht nach sechs Minuten mit `create host timed out` ab. Beim automatischen zweiten Versuch scheitert der Start zusaetzlich daran, dass das Volume `minikube` bereits existiert.
+
+### Diagnose
+
+Getestet im Devcontainer mit Podman 6.2.0 und minikube 1.38.1:
+
+- Podman ist rootful (`podman info` meldet `false`), Cgroup und Healthcheck-Runner sind in Ordnung; ein verschachtelter Alpine-Container startet erfolgreich.
+- Der minikube-Node-Container laeuft. Im Container ist `ssh.service` aktiv und `sshd` lauscht auf `0.0.0.0:22`.
+- Podman meldet fuer den SSH-Port die Weiterleitung `127.0.0.1:38479`, aber der Verbindungsversuch vom Devcontainer zu `127.0.0.1:38479` wird abgelehnt.
+- Der direkte Verbindungsversuch vom Devcontainer zu `192.168.49.2:22` ist erfolgreich.
+
+Damit liegt der Fehler nicht beim SSH-Dienst im Node, sondern sehr wahrscheinlich bei der Portweiterleitung zum Loopback des Devcontainers. `podman port` zeigt die konfigurierte Weiterleitung an, beweist aber nicht, dass sie erreichbar ist.
+
+Die Meldung `Error downloading kic artifacts: not yet implemented` ist nicht der Abbruchgrund: minikube protokolliert anschliessend `Successfully downloaded all kic artifacts`. Auch Speicherlimit und Plattenplatz waren bei den Messungen unauffaellig.
+
+### Wahrscheinliche Ursache und naechster Test
+
+In [`.devcontainer/containers.conf`](../../.devcontainer/containers.conf) ist `firewall_driver = "none"` gesetzt. Das koennte verhindern, dass Podman die fuer die veroeffentlichte Portweiterleitung benoetigten Firewall-Regeln einrichtet. Aeltere Setup-Notizen beschreiben `firewall_driver = "iptables"` als Workaround fuer verschachteltes Podman; fuer diese konkrete Kombination ist die Aenderung noch nicht verifiziert.
+
+Naechster Test: den laufenden minikube-Start abbrechen, den Firewall-Treiber auf `iptables` setzen, den Devcontainer neu bauen und minikube erneut starten. Vorherige Cluster-Daten sichern, falls sie benoetigt werden; `minikube delete` und das Entfernen des Volumes loeschen Cluster-Zustand.
+
+Nach einem fehlgeschlagenen Start entfernt minikube den Node-Container. Deshalb liefern `minikube status` und `minikube logs` danach `no such container`; die Node-Logs muessen waehrend des Starts direkt mit Podman erfasst werden.
