@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–4 laufen (Variante A, 6 GiB): minikube neu aufgesetzt, DNS-Fix und Ingress aktiv, `setup-gitops.sh` gestartet. Ziel: `kubectl get helmreleases -A` zeigt ueberall `READY True`. Danach im Lab ab Schritt 5. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_problems.md`](docs/lab4/setup_problems.md), Abschnitt 5.
+Lab 4 Schritte 1–4 laufen (Variante A, 6 GiB): minikube neu aufgesetzt, DNS-Fix und Ingress aktiv, `setup-gitops.sh` gestartet. Ziel: `kubectl get helmreleases -A` zeigt ueberall `READY True`. Danach im Lab ab Schritt 5. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md).
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 

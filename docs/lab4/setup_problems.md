@@ -161,57 +161,6 @@ for i in 1 2 3 4 5; do minikube ssh -- curl -sSI --max-time 10 https://github.co
 
 Nach einem fehlgeschlagenen Start entfernt minikube den Node-Container. Deshalb liefern `minikube status` und `minikube logs` danach `no such container`; die Node-Logs muessen waehrend des Starts direkt mit Podman erfasst werden.
 
-## 5. Lab-4-Setup nach der Netzwerk-Reparatur (Schritte 1–4 der Anleitung)
+---
 
-Stand 2026-11-27. Anleitung: [`docs/lab-4-student-guide.md`](../lab-4-student-guide.md).
-
-### Erkenntnisse
-
-**Speicher-Variante vor dem Cluster-Start festlegen.** `free -g` im Devcontainer zeigt `Mem: total 15`, also Variante A (beide Stages, `--memory=6144`). Ein Cluster, der ohne `--memory` gestartet wurde, hat 4096 MiB (Default von `devcontainer-minikube-start`). Die Groesse laesst sich nicht nachtraeglich aendern: `minikube start --memory=…` auf einem bestehenden Cluster behaelt still die alte Groesse. Nur `minikube delete` und Neustart helfen. Pruefen:
-
-```bash
-podman inspect minikube --format '{{.HostConfig.Memory}}'   # 6442450944 = 6 GiB (Variante A)
-```
-
-**DNS-Fix gehoert zwischen Cluster-Start und `setup-gitops.sh`.** Die Anleitung erwaehnt ihn nicht. Nach jedem `minikube delete` wird das Podman-Netz `minikube` neu angelegt und der Fix aus Abschnitt 2 ist weg. Er muss vor `setup-gitops.sh` gesetzt sein, weil Flux und die Pods danach Images und Charts aus dem Internet laden.
-
-**Fork-Pruefung (Schritt 1) geht auch ohne Browser.** Ein Fork eines oeffentlichen Repos ist auf GitHub immer oeffentlich; die Sichtbarkeit laesst sich nicht aendern. Pruefen, ob Flux anonym lesen kann und ob der Fork auf dem Stand des Kurs-Repos ist:
-
-```bash
-GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote https://github.com/<user>/fhlva-aidlc-app.git refs/heads/main
-curl -s https://api.github.com/repos/<user>/fhlva-aidlc-app | grep -E '"(private|fork)"'
-curl -s "https://api.github.com/repos/michael-krieger/fhlva-aidlc-app/compare/main...<user>:fhlva-aidlc-app:main" | grep -E '"(status|ahead_by|behind_by)"'
-```
-
-Ergebnis am 2026-11-27: `private: false`, `behind_by: 0`, `ahead_by: 4` (eigene Commits). „Sync fork“ war nicht noetig.
-
-**`setup-gitops.sh` schreibt nichts nach GitHub.** Es liest den Fork nur (kein Token, kein Push). Ausnahme ist die Fehlermeldung `branch … not found`: dann muss man den Branch selbst pushen.
-
-**Lange Phasen in `setup-gitops.sh` sind normal.** Beim ersten Lauf laedt `mvn dependency:go-offline` in jedem Java-Image-Build die Abhaengigkeiten. Das dauert mehrere Minuten ohne Ausgabe, weil Maven mit `-q` laeuft. Pruefen, ob es wirklich weitergeht:
-
-```bash
-P=$(pgrep -f plexus-classworlds | head -1)
-for i in 1 2 3; do du -s /proc/$P/root/root/.m2 | cut -f1; sleep 10; done   # muss wachsen
-time getent ahosts repo.maven.apache.org                                   # sollte < 1 s sein
-```
-
-Gemessen: etwa 2 MB/s, DNS-Aufloesung 0,1 s. Die Image-Builds laufen im Standard-Podman-Netz und nutzen den WSL-DNS-Proxy (`10.255.255.254`), nicht den DNS-Fix aus Abschnitt 2. Wird `getent ahosts` hier langsam (mehrere Sekunden), ist es wieder das AAAA-Problem aus Abschnitt 2. Dann hilft `dnsTunneling=false` in der `.wslconfig`.
-
-### Reihenfolge, die funktioniert hat (Variante A)
-
-```bash
-minikube delete
-devcontainer-minikube-start --memory=6144
-podman network update minikube --dns-add 1.1.1.1 --dns-add 8.8.8.8
-minikube addons enable ingress
-kubectl get nodes                                        # Ready
-ls .env secrets/auth-rs256-private-key.pem               # beide vorhanden
-./scripts/setup-gitops.sh --build-minikube-images latest
-```
-
-### Offen
-
-- [ ] `setup-gitops.sh` laeuft (gestartet 2026-11-27 ca. 13:58). Erfolgskriterium: Ausgabe `GitOps setup complete. Flux now follows main at https://github.com/…`, danach `kubectl get helmreleases -A` mit `READY True` in jeder Zeile.
-- [ ] Danach **kein** `minikube delete` mehr bis zum Lab; dort geht es mit Schritt 5 der Anleitung weiter.
-- [ ] Beim naechsten Devcontainer-Rebuild pruefen, ob `firewall_driver = "nftables"` ohne manuelles Kopieren aus dem Image wirkt (`grep firewall_driver /etc/containers/containers.conf`). Achtung: Ein Rebuild verlangt wieder `minikube delete` (Abschnitt 4) und damit Schritte 3–4 neu (etwa 5 min, Images bleiben im Cache).
-- [ ] Optional: DNS-Fix in `devcontainer-minikube-start` einbauen, damit er nach `minikube delete` nicht vergessen wird.
+Erkenntnisse und Laufzeiten aus dem anschliessenden Lab-4-Setup: [`setup_insights.md`](setup_insights.md).
