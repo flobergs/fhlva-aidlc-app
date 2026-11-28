@@ -20,6 +20,8 @@
 # (`minikube image load`, no network).
 #
 # Falls back to `minikube image build` when no local Podman/Docker is available.
+
+# -e exit on error, -u treat unset variables as error, -o pipefail: fail on first error in a pipeline
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
