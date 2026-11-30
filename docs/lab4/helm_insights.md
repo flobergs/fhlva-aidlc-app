@@ -1,0 +1,219 @@
+# Helm, Flux & Co. – Zusammenhaenge in Lab 4
+
+Lernnotizen aus Lab 4 (Stages, Gate und Canary mit Flux). Wird laufend ergaenzt. Setup-Probleme stehen in [`setup_problems.md`](setup_problems.md), der Setup-Verlauf in [`setup_insights.md`](setup_insights.md).
+
+## 1. Die Werkzeuge und ihre Rolle
+
+| Werkzeug | Grundsaetzlich | In diesem Projekt |
+|---|---|---|
+| **kubectl** | Client fuer die Kubernetes-API: Ressourcen abfragen (`get`, `describe`, `logs`, `events`) und aendern (`apply`, `edit`, `delete`) | Fast nur zum **Beobachten**. Stages nicht per `kubectl` aendern: Flux ueberschreibt das. Ausnahmen: `port-forward`, Testpods |
+| **Podman** | Container-Engine (Docker-Alternative): Images bauen, Container starten. Keine VM, Container teilen sich den Kernel | Laeuft **verschachtelt** im Devcontainer. Baut die Service-Images (`build-images.sh`) und ist der minikube-Treiber: Der Kubernetes-Node ist selbst ein Podman-Container |
+| **minikube** | Lokaler Ein-Node-Kubernetes-Cluster | Node-Container mit containerd als Runtime; eigener Image-Speicher, getrennt von Podman |
+| **Helm** | Paketmanager fuer Kubernetes: **Chart** = Templates + Standardwerte. Rendert, installiert, upgradet, testet, rollt zurueck; jede Installation ist ein **Release** mit Revisionen | Umbrella-Chart `charts/beer-tracker` (ein Release pro Stage). Wird nur zum Nachsehen direkt aufgerufen; installiert wird ueber Flux |
+| **Flux** | GitOps-Operator **im Cluster**: zieht den Soll-Zustand aus Git (*pull*) und gleicht den Cluster laufend daran an | Liest den Fork (nur lesend, kein Token) und setzt `deploy/stages/*/helmrelease.yaml` um |
+| **k6** | Lasttest-Werkzeug | Laeuft als **Helm-Test** (`k6-gate`) und prueft die SLOs aus `load/slo.json` |
+
+Verschachtelung der Umgebung:
+
+```
+Windows
+ └─ WSL2-VM (Podman-Machine, Podman Desktop)
+     └─ Devcontainer
+         ├─ Podman (verschachtelt) ── baut Images (build-images.sh)
+         └─ Container "minikube" = Kubernetes-Node
+             └─ containerd → Pods (beer-tracker-staging, beer-tracker-prod, flux-system, ingress-nginx …)
+```
+
+Deshalb braucht es `minikube image load`: Podman und containerd im Node haben **getrennte Image-Speicher**.
+
+## 2. Der Delivery-Pfad (GitOps)
+
+```
+ git push (tag in deploy/stages/<stage>/helmrelease.yaml)
+   │
+   ▼
+ ① source-controller      holt den Fork jede Minute (GitRepository, interval 1m)
+   ▼
+ ② kustomize-controller   wendet ./deploy/stages an → HelmRelease-Objekte im Cluster = Git
+   ▼
+ ③ helm-controller        HelmRelease geaendert → helm upgrade (neue Revision)
+   │                       danach, falls test.enable: helm test (k6-gate)
+   │                       Fehlschlag → helm rollback (upgrade.remediation.strategy)
+   ▼
+ ④ Kubernetes             Deployment-Controller tauscht Pods aus (Rolling Update)
+```
+
+- **Flux** entscheidet *wann*, *mit welchen Werten* und *was bei Fehlschlag* passiert. Der **helm-controller** enthaelt Helm als Go-Bibliothek, ruft also kein `helm`-Programm auf.
+- **Helm** rendert die Templates, schickt die fertigen YAMLs an die Kubernetes-API, speichert die Revision, legt Test-Pods an und wertet deren Exit-Code aus. Helm selbst rollt nie automatisch zurueck.
+- **Kubernetes** bringt die laufenden Pods auf den neuen Stand.
+- `reconcileStrategy: ChartVersion`: Ein Upgrade gibt es nur bei einer geaenderten HelmRelease oder einer neuen Chart-Version (`charts/beer-tracker/Chart.yaml`), nicht bei jedem Commit.
+- **Richtung immer Git → Cluster.** Flux und Helm schreiben nichts ins Repo. (`image-automation-controller` koennte Commits schreiben, hat aber keinen Schreibzugang.)
+
+### Gate und Rollback
+
+```
+Commit ──▶ helm upgrade ──▶ Pods Ready? ──nein──▶ rollback ─┐
+                               │ ja                          │
+                               ▼                             │
+                        helm test (k6 vs. SLOs)              │
+                         │ gruen     │ rot                   │
+                         ▼           └───────▶ rollback ─────┤
+                    READY True                               ▼
+                                         alte Version laeuft, nach Retry: Stalled,
+                                         Git ≠ Cluster → Git korrigieren (revert / Fix-Commit)
+```
+
+- Ausgeloest wird der Gate durch `spec.test.enable: true` in der HelmRelease. **staging: an, prod: aus** (in Schritt 8 schaltet man ihn fuer prod ein).
+- Der Gate-Pod hat `helm.sh/hook: test` (laeuft nur bei `helm test`) und `hook-delete-policy: before-hook-creation` (wird vor jedem Lauf neu angelegt).
+- Der Gate ist ein **Last- und SLO-Test** (Antwortzeiten, Fehlerquote), kein fachlicher Test.
+- Eine **CI-Pipeline mit Unit-Tests gibt es in diesem Repo nicht**. Die Dockerfiles bauen mit `-DskipTests`. Unit-Tests nur manuell: `cd services/<svc> && mvn test`.
+
+### Pod-Austausch in staging
+
+Deployment-Strategie aus `values-minikube.yaml`: `maxSurge: 0, maxUnavailable: 1` bei 1 Replica. Erst stoppt der alte Pod, dann startet der neue: einige Sekunden Ausfall (spart Speicher). `Startup probe failed` waehrend des Spring-Boot-Starts ist normal.
+
+## 3. Charts und Werte
+
+### Umbrella-Chart
+
+`charts/beer-tracker/Chart.yaml` bindet die fuenf Service-Charts (`charts/<service>/`) als `dependencies` ein und bringt selbst nur Ingress, Namespace und den k6-Gate mit. Die ganze Anwendung ist dadurch **ein Release** mit einer Revisionsgeschichte und einem Rollback. Werte fuer ein Sub-Chart stehen im Umbrella unter dessen Namen (`statistics-service: …`).
+
+### Rendern
+
+Templates sind Text mit Platzhaltern, z. B. `charts/statistics-service/templates/deployment.yaml`:
+
+```yaml
+image: {{ printf "%s:%s" $.Values.image.repository .tag }}
+```
+
+Rendern = Werte einsetzen → fertiges Kubernetes-YAML. Das Ergebnis geht an die Kubernetes-API und als Revision in ein Secret (`sh.helm.release.v1.<release>.v<n>`) **im Cluster**, nie in Git.
+
+Reihenfolge der Ressourcen im Ergebnis: nach Art in fester Installationsreihenfolge (ServiceAccount → ConfigMap → Service → Deployment …), innerhalb einer Art nach Name. Schluessel innerhalb einer Ressource behalten die Template-Reihenfolge; nur per `toYaml` erzeugte Bloecke kommen alphabetisch.
+
+### Werte-Ebenen (spaetere ueberschreiben fruehere)
+
+| # | Datei | Beispiel `statistics-service` |
+|---|---|---|
+| 1 | `charts/statistics-service/values.yaml` (Sub-Chart-Defaults) | `replicaCount: 1`, `image.pullPolicy: IfNotPresent`, `canary: {enabled: false, tag: "", replicas: 1, env: {}}` |
+| 2 | `charts/beer-tracker/values.yaml` (Umbrella, Abschnitt `statistics-service:`) | `replicaCount: 1`, `image.tag: "latest"` |
+| 3 | `values-minikube.yaml` (Repo-Root; pro Cluster, `${CLUSTER_VALUES}`) | `image.repository: statistics-service`, `pullPolicy: Never`, `strategy …`, `env …` |
+| 4 | `deploy/stages/<stage>/helmrelease.yaml` → `spec.values` | `image.tag`, `canary.*` – **das, was ein Release aendert** |
+
+- Ebenen 2 und 3 stehen in der HelmRelease unter `spec.chart.spec.valuesFiles`, Ebene 4 direkt unter `spec.values`. Flux reicht alles an Helm weiter. `spec.values` ist also keine eigene Konfiguration, sondern **die oberste Werte-Ebene fuer dasselbe Chart**.
+- Nicht gesetzte Schluessel erben von der Ebene darunter. Beispiel: `replicaCount` steht nicht in der HelmRelease, also gilt `1` aus Ebene 1/2.
+- Wirksame Werte ansehen: `helm get values … --all`. Ohne `--all` nur Ebene 4 (`USER-SUPPLIED VALUES`).
+
+### Canary
+
+Jedes Service-Chart kann neben dem stable-Deployment ein zweites Deployment `<service>-canary` betreiben.
+
+- **Ebene 1** (`charts/<service>/values.yaml`): definiert den `canary:`-Block mit Defaults (aus) und dokumentiert ihn.
+- **Ebene 4** (`deploy/stages/prod/helmrelease.yaml`): schaltet ihn pro Stage ein, z. B. `enabled: true`, `tag: v2`.
+- Template (`deployment.yaml`): Bei `canary.enabled` entsteht ein zweiter „Track“. `required` bricht das Rendern ab, wenn `canary.tag` leer ist. `canary.env` wird ueber `env` gelegt. Pods tragen `track: stable|canary` und `app.kubernetes.io/version: <tag>`.
+- `service.yaml`: Der normale Service waehlt beide Tracks (gemeinsames `app`-Label). Bei aktivem Canary gibt es zusaetzlich `<release>-<service>-canary` nur fuer `track: canary`; den testet der Gate.
+
+| Phase | Aenderung in der HelmRelease |
+|---|---|
+| **start** | `canary.enabled: true`, `canary.tag: <neu>` |
+| **promote** | `image.tag: <neu>` und `canary.enabled: false` – **in einem Commit** |
+| **abort** | `canary.enabled: false` oder `git revert` des Start-Commits |
+
+Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefaehr, weil der Kubernetes-Service Verbindungen einfach auf alle passenden Pods verteilt; eine echte Gewichtung gibt es nicht.
+
+**Feinere Canaries** (z. B. 5 %, automatisch steigend) brauchen gewichtetes Routing: ein Service-Mesh (Istio, Linkerd) oder Ingress-Gewichtung (z. B. ingress-nginx `canary-weight`). Der GitOps-Weg mit Flux und Helm bleibt dabei. Dazu kommt ein Progressive-Delivery-Controller, der Gewichte schrittweise erhoeht, Metriken auswertet und selbst zurueckrollt: **Flagger** (aus dem Flux-Projekt) oder **Argo Rollouts**. In Git steht dann nur noch die neue Version; den Ablauf steuert der Controller.
+
+### YAML-Detail: `""`, `v2`, `"latest"`
+
+- `tag: ""` ist ein **leerer String**: „kein Tag gesetzt“. Mit `enabled: true` scheitert das Rendern am `required`.
+- `tag: v2` und `tag: "v2"` sind **beide Strings**. Anfuehrungszeichen sind nur noetig, wenn YAML den Wert sonst anders deuten wuerde.
+- Fallen: `tag: 1.10` wird zur Zahl `1.1`, `tag: 2` zur Ganzzahl, `yes`/`no`/`on`/`off`/`true` werden je nach Parser zu Booleans. Numerisch aussehende Tags daher immer in Anfuehrungszeichen setzen.
+
+## 4. Wichtige Befehle
+
+### Cluster und Images
+
+| Befehl | Zweck |
+|---|---|
+| `minikube status` | Laeuft der Node? |
+| `minikube image ls \| grep <svc>` | Welche Images (Tags) liegen im Node? |
+| `minikube ssh -- sudo crictl images` | dasselbe direkt aus containerd im Node |
+| `./scripts/build-images.sh <tag> <svc>` | mit Podman bauen, als `docker.io/library/<svc>:<tag>` in minikube laden (`podman build` → `podman save` → `minikube image load`). Aendert am Cluster nichts |
+| `podman images \| grep <svc>` | Images im Podman-Speicher des Devcontainers (gleiche Image-ID = identischer Inhalt) |
+
+### Flux
+
+| Befehl | Zweck |
+|---|---|
+| `kubectl get gitrepository,kustomizations -n flux-system` | Welchen Commit hat Flux geholt und angewendet? |
+| `kubectl get helmreleases -A` | Status pro Stage (`READY`, letzte Meldung) |
+| `kubectl get events -n <ns> --field-selector involvedObject.kind=HelmRelease` | Upgrade, Test, Rollback als Ereignisse |
+| `kubectl get helmrelease beer-tracker -n <ns> -o yaml` | HelmRelease im Cluster (sollte Git entsprechen) |
+
+### Helm (liest die Release-Secrets im Cluster, nicht Git und nicht die Live-Pods)
+
+| Befehl | Zweck |
+|---|---|
+| `helm history beer-tracker -n <ns>` | alle Revisionen mit Status (deployed / superseded / failed) |
+| `helm get manifest beer-tracker -n <ns> [--revision N]` | fertig gerenderte YAMLs, die Helm ausgerollt hat |
+| `helm get values beer-tracker -n <ns> [--all]` | gesetzte Werte (nur Ebene 4) bzw. alle wirksamen Werte |
+| `helm get hooks beer-tracker -n <ns>` | Hook-Ressourcen, z. B. der k6-Gate |
+| `helm template beer-tracker charts/beer-tracker --set <key>=<wert>` | lokal rendern, ohne zu installieren (Vorschau) |
+| `kubectl get secrets -n <ns> \| grep helm.release` | die gespeicherten Revisionen selbst |
+
+`helm get` beantwortet „Was hat Helm ausgerollt?“, `kubectl get` beantwortet „Was laeuft gerade wirklich?“.
+
+### Pods und Rollout
+
+| Befehl | Zweck |
+|---|---|
+| `kubectl get pods -n <ns> -L track,app.kubernetes.io/version` | Pods mit Track und Version als Spalten |
+| `kubectl get pods -n <ns> -l app=<svc>` | nur Pods eines Services (Label-Selektor) |
+| `kubectl get rs -n <ns> \| grep <svc>` | ReplicaSets: altes (0) und neues (1) nach einem Update |
+| `kubectl get endpoints -n <ns> \| grep <svc>` | auf welche Pod-IPs ein Service zeigt (Canary: 2 vs. 1) |
+| `kubectl get events -n <ns> --sort-by=.lastTimestamp \| tail -20` | Ablauf eines Rollouts |
+| `kubectl logs -n <ns> beer-tracker-k6-gate` | Ergebnis des Gates (SLO-Schwellen ✓/✗) |
+| `kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80` | App (prod) unter http://localhost:8080 |
+
+### Beobachten
+
+| Befehl | Zweck |
+|---|---|
+| `watch -d -n 2 <befehl>` | Befehl alle 2 s neu ausfuehren, Aenderungen hervorheben; Pipes in `'…'` |
+| `kubectl get … -w` | bei jeder Aenderung eine neue Zeile (Verlauf statt Momentaufnahme) |
+
+### Git
+
+| Befehl | Zweck |
+|---|---|
+| `git status -sb` | kurzer Status plus Branch-Abgleich (`[ahead n]` = noch nicht gepusht) |
+| `git diff` | lokale Aenderungen vor dem Commit pruefen |
+| `git commit -am "…"` | **alle** geaenderten Dateien committen (Vorsicht: auch ungewollte) |
+| `git add <datei> && git commit -m "…"` | nur gezielt diese Datei committen |
+| `git revert --no-edit HEAD` | letzten Commit durch einen Gegen-Commit rueckgaengig machen (Weg zurueck nach `Stalled`) |
+
+Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main`) zu uebernehmen, mit Diff, Review und optional CI-Pruefungen vor dem Merge. In Lab 4 loest erst der Merge nach `main` das Deployment aus. Ein direkter Push auf `main` wirkt gleich, nur ohne Pruefschritt.
+
+### Bash-Grundlagen aus `build-images.sh`
+
+| Konstrukt | Bedeutung |
+|---|---|
+| `set -euo pipefail` | Abbruch bei Fehler (`-e`), bei ungesetzten Variablen (`-u`) und bei Fehlern irgendwo in einer Pipe (`pipefail`) |
+| `$0`, `$1`, `$#`, `$@`, `$?` | Skriptpfad, 1. Argument, Anzahl, alle Argumente, letzter Exit-Code |
+| `a \| b` | stdout von `a` → stdin von `b` (stderr nicht; dafuer `\|&`) |
+| `a \|\| b` / `a && b` | `b` nur bei Fehlschlag / nur bei Erfolg von `a` (Exit-Code 0 = Erfolg) |
+| `<(befehl)` | Process Substitution: Ausgabe als Pseudo-Datei, z. B. `diff <(…) <(…)` |
+| `sed` | **s**tream **ed**itor: `s/alt/neu/`, `-n '2,13p'`, `-i` |
+| `grep -n -A2 muster datei` | Treffer mit Zeilennummer plus 2 Folgezeilen |
+| `trap '…' EXIT` | Aufraeumen beim Skriptende, auch bei Fehler |
+
+## 5. Ablauf der Uebung (Stand)
+
+| Schritt | Inhalt | Status |
+|---|---|---|
+| 1–4 | Fork, Devcontainer, minikube (Variante A), `setup-gitops.sh` | erledigt (2026-11-27) |
+| 5 | Umsehen, App ueber Ingress oeffnen | erledigt |
+| 6 | Release `statistics-service:v2` nach staging, Gate gruen (Revision 3) | erledigt (2026-11-28) |
+| 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50) | in Arbeit |
+| 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` | offen |
+| 9 | `git revert`, dann Canary promoten oder abbrechen | offen |
+| 10 | eigene Uebung: „slow feature“ des eigenen Services | offen |
