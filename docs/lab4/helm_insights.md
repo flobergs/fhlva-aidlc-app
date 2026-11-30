@@ -64,7 +64,8 @@ Commit ──▶ helm upgrade ──▶ Pods Ready? ──nein──▶ rollback
 ```
 
 - Ausgeloest wird der Gate durch `spec.test.enable: true` in der HelmRelease. **staging: an, prod: aus** (in Schritt 8 schaltet man ihn fuer prod ein).
-- Der Gate-Pod hat `helm.sh/hook: test` (laeuft nur bei `helm test`) und `hook-delete-policy: before-hook-creation` (wird vor jedem Lauf neu angelegt).
+- Der Gate-Pod hat `helm.sh/hook: test` (laeuft nur bei `helm test`) und `hook-delete-policy: before-hook-creation` (wird vor jedem Lauf neu angelegt). Beides sind **Annotations** direkt im Template `charts/beer-tracker/templates/tests/k6-gate.yaml`, die Helm beim Rendern auswertet. Hook-Ressourcen gehoeren nicht zum normalen Release; andere Hook-Arten sind z. B. `pre-install`, `post-upgrade`.
+- Das Template steht in `{{- if .Values.loadTest.enabled }}`: Es wird in beiden Stages **gerendert**. Ob es **laeuft**, entscheidet `spec.test.enable` der HelmRelease. Deshalb gibt es in prod keinen `k6-gate`-Pod, solange der Gate aus ist.
 - Der Gate ist ein **Last- und SLO-Test** (Antwortzeiten, Fehlerquote), kein fachlicher Test.
 - Eine **CI-Pipeline mit Unit-Tests gibt es in diesem Repo nicht**. Die Dockerfiles bauen mit `-DskipTests`. Unit-Tests nur manuell: `cd services/<svc> && mvn test`.
 
@@ -77,6 +78,17 @@ Deployment-Strategie aus `values-minikube.yaml`: `maxSurge: 0, maxUnavailable: 1
 ### Umbrella-Chart
 
 `charts/beer-tracker/Chart.yaml` bindet die fuenf Service-Charts (`charts/<service>/`) als `dependencies` ein und bringt selbst nur Ingress, Namespace und den k6-Gate mit. Die ganze Anwendung ist dadurch **ein Release** mit einer Revisionsgeschichte und einem Rollback. Werte fuer ein Sub-Chart stehen im Umbrella unter dessen Namen (`statistics-service: …`).
+
+### `Chart.yaml` vs. HelmRelease
+
+| | `charts/beer-tracker/Chart.yaml` | `deploy/stages/<stage>/helmrelease.yaml` |
+|---|---|---|
+| Gehoert zu | **Helm**: Beschreibung des **Pakets** | **Flux**: Kubernetes-Objekt `kind: HelmRelease` |
+| Beantwortet | **Was** ist das Chart? Name, `version`, `appVersion`, Abhaengigkeiten | **Wie** laeuft es in **dieser Stage**? Chart-Quelle, Werte, Test an/aus, Rollback, Intervall |
+| Anzahl | 1 (fuer alle Stages) | 1 pro Stage |
+| Aendert man, wenn … | sich Templates oder Chart-Struktur aendern | ein Release passiert (Tag, Canary, Gate) |
+
+Ein Upgrade entsteht, wenn sich eine der beiden **Eingaben** eines Releases aendert: die **Werte** (HelmRelease) oder das **Chart**. Mit `reconcileStrategy: ChartVersion` erkennt Flux ein neues Chart nur an einer hoeheren `version` in `Chart.yaml`. Eine Template-Aenderung ohne Versionssprung rollt **nicht** aus. `beer-tracker@0.2.2+1` in den Statusmeldungen ist diese Chart-Version.
 
 ### Rendern
 
@@ -136,7 +148,7 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 |---|---|
 | `minikube status` | Laeuft der Node? |
 | `minikube image ls \| grep <svc>` | Welche Images (Tags) liegen im Node? |
-| `minikube ssh -- sudo crictl images` | dasselbe direkt aus containerd im Node |
+| `minikube ssh -- sudo crictl images` | derselbe Speicher (containerd im Node), aber direkt im Node mit dem Kubernetes-Standardwerkzeug `crictl`: zeigt zusaetzlich Image-ID und Groesse, also das, was der kubelet sieht |
 | `./scripts/build-images.sh <tag> <svc>` | mit Podman bauen, als `docker.io/library/<svc>:<tag>` in minikube laden (`podman build` → `podman save` → `minikube image load`). Aendert am Cluster nichts |
 | `podman images \| grep <svc>` | Images im Podman-Speicher des Devcontainers (gleiche Image-ID = identischer Inhalt) |
 
@@ -151,8 +163,11 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 
 ### Helm (liest die Release-Secrets im Cluster, nicht Git und nicht die Live-Pods)
 
+Release-bezogene Befehle (`history`, `get`, `status`, `test`, `rollback`) brauchen **Release-Name und Namespace**, weil es in staging und prod je ein Release `beer-tracker` gibt. Ohne Name: `Error: "helm history" requires 1 argument`.
+
 | Befehl | Zweck |
 |---|---|
+| `helm list -A` | alle Releases in allen Namespaces |
 | `helm history beer-tracker -n <ns>` | alle Revisionen mit Status (deployed / superseded / failed) |
 | `helm get manifest beer-tracker -n <ns> [--revision N]` | fertig gerenderte YAMLs, die Helm ausgerollt hat |
 | `helm get values beer-tracker -n <ns> [--all]` | gesetzte Werte (nur Ebene 4) bzw. alle wirksamen Werte |
@@ -186,7 +201,9 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 | Befehl | Zweck |
 |---|---|
 | `git status -sb` | kurzer Status plus Branch-Abgleich (`[ahead n]` = noch nicht gepusht) |
-| `git diff` | lokale Aenderungen vor dem Commit pruefen |
+| `git diff` | lokale, noch nicht ge-add-ete Aenderungen pruefen |
+| `git diff --staged` | was im naechsten Commit landen wuerde |
+| `git show <commit>` | einen Commit samt Diff anzeigen |
 | `git commit -am "…"` | **alle** geaenderten Dateien committen (Vorsicht: auch ungewollte) |
 | `git add <datei> && git commit -m "…"` | nur gezielt diese Datei committen |
 | `git revert --no-edit HEAD` | letzten Commit durch einen Gegen-Commit rueckgaengig machen (Weg zurueck nach `Stalled`) |
@@ -201,7 +218,8 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | `$0`, `$1`, `$#`, `$@`, `$?` | Skriptpfad, 1. Argument, Anzahl, alle Argumente, letzter Exit-Code |
 | `a \| b` | stdout von `a` → stdin von `b` (stderr nicht; dafuer `\|&`) |
 | `a \|\| b` / `a && b` | `b` nur bei Fehlschlag / nur bei Erfolg von `a` (Exit-Code 0 = Erfolg) |
-| `<(befehl)` | Process Substitution: Ausgabe als Pseudo-Datei, z. B. `diff <(…) <(…)` |
+| `<(befehl)` | Process Substitution: Ausgabe als Pseudo-Datei (`/dev/fd/63`), z. B. `diff <(…) <(…)`. Kein `>` dahinter, das waere eine Umleitung ohne Ziel |
+| `diff a b` vs. `git diff` | `diff`: zwei beliebige Dateien, klassisches Format (`1c1`, `<`/`>`; `-u` fuer Unified). `git diff`: Versionen im Repo, immer Unified-Format, farbig; `--no-index` fuer beliebige Dateien, `--word-diff` wortgenau |
 | `sed` | **s**tream **ed**itor: `s/alt/neu/`, `-n '2,13p'`, `-i` |
 | `grep -n -A2 muster datei` | Treffer mit Zeilennummer plus 2 Folgezeilen |
 | `trap '…' EXIT` | Aufraeumen beim Skriptende, auch bei Fehler |
@@ -213,7 +231,7 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | 1–4 | Fork, Devcontainer, minikube (Variante A), `setup-gitops.sh` | erledigt (2026-11-27) |
 | 5 | Umsehen, App ueber Ingress oeffnen | erledigt |
 | 6 | Release `statistics-service:v2` nach staging, Gate gruen (Revision 3) | erledigt (2026-11-28) |
-| 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50) | in Arbeit |
+| 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50), prod Revision 3; normaler Service 2 Endpoints, Canary-Service 1 | erledigt (2026-11-30) |
 | 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` | offen |
 | 9 | `git revert`, dann Canary promoten oder abbrechen | offen |
 | 10 | eigene Uebung: „slow feature“ des eigenen Services | offen |
