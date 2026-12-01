@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statistics-service:v2`, beide HelmReleases `READY True`. Offen ist Schritt 10 (`docs/lab-4-slow-features.md`, eigenes SLO brechen). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
+Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statistics-service:v2`, beide HelmReleases `READY True`. Offen ist Schritt 10 (`docs/lab-4-slow-features.md`, eigenes SLO brechen); vorher die Punkte unter „Offene Punkte Lab 4“ (Gate-Logs sichern!). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
 
 - Herunterfahren: `minikube stop`, dann VS Code schliessen. Optional Podman Desktop beenden oder `wsl --shutdown`.
 - Fortsetzen: Podman Desktop starten, VS Code oeffnen, „Reopen in Container“ (nicht Rebuild), dann im Devcontainer:
@@ -28,6 +28,42 @@ Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statis
   Pods starten neu (Java-Services ~1–2 min), Flux gleicht von selbst mit Git ab.
 
 Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insights.md), Konzepte: [`docs/lab4/helm_insights.md`](docs/lab4/helm_insights.md).
+
+## Offene Punkte Lab 4 (Stand 2026-12-01)
+
+**Hinweis an Claude:** Zu Beginn der naechsten Lab-4-Sitzung den Nutzer aktiv auf die Punkte A1 und A2 hinweisen, **bevor** an Schritt 10 gearbeitet wird. A1 ist zeitkritisch: Schritt 10 laesst den Gate in staging und prod erneut laufen und loescht dabei die alten Gate-Pods samt Logs (`before-hook-creation`). Erledigte Punkte hier abhaken.
+
+Rahmen: Jedes Teammitglied hat einen **eigenen Fork** mit eigenem Cluster. Pushes auf `flobergs/fhlva-aidlc-app` betreffen nur diesen Cluster, Abstimmung ueber Pushes ist nicht noetig. Gruppen-Service: `health-notification-service`, Flag `FEATURE_LIVE_WARNINGS` (Code schon im Fork, kein `git pull` noetig). Die Feature-Wirkung (~8 → ~31 ms auf `notifications_list`) liegt weit unter dem SLO p95 < 500 ms in `load/slo.json`: Der Gate bleibt gruen, Teil 10.4 (Gate verschaerfen) ist der Kern.
+
+### A. Luecken Schritte 1–9
+
+- [ ] **A1 Gate-Logs sichern** (5 min, nach dem Cluster-Start, vor Schritt 10):
+  ```bash
+  kubectl logs -n beer-tracker-staging beer-tracker-k6-gate > docs/lab4/gate-step6-staging-v2.log
+  kubectl logs -n beer-tracker-prod    beer-tracker-k6-gate > docs/lab4/gate-step8-prod-v3.log
+  ```
+  Danach in `docs/lab4/exercise_insights.md` verlinken und committen.
+- [ ] **A2 Rueckmeldung Schritte 1–4** an die Lehrveranstaltung (2 min), falls noch nicht erfolgt: `kubectl get helmreleases -A` mit `READY True` (steht in `docs/lab4/setup_insights.md`).
+- [ ] **A3 Abgabeformat klaeren:** Fuer Lab 4 liegt kein `Lab_4-SRE3.pdf` in `docs/` (Lab 1–3 haben eines). Falls es eine Lab-4-Aufgabe in Moodle/PDF gibt, deren Vorgaben gegen `docs/lab4/` pruefen. Inhaltlich sind Schritte 1–9 durch `setup_*.md`, `exercise_insights.md` und `helm_insights.md` abgedeckt. Schritt 5 (Umsehen) ist nur als erledigt vermerkt.
+
+### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`)
+
+| Teil | Inhalt | Zeit |
+|---|---|---|
+| Vorbereitung | Cluster starten (siehe oben), A1 | 10 min |
+| 10.1 | `./scripts/build-images.sh v4 health-notification-service`, staging `image.tag: v4`, Gate gruen; Baseline p95 `notifications_list` aus dem Gate-Log notieren | 10 min |
+| 10.2 | **Vorhersage aufschreiben (Team)**, Flag in staging `env: FEATURE_LIVE_WARNINGS: "true"`, Gate-Log je Schritt lesen | 10 min |
+| 10.3 | prod: `test.enable: true`, Canary `v4` mit Flag in `canary.env`; k6-Job `load/k8s/job.yaml` (2 min), p50 vs. p95 vergleichen | 15 min |
+| 10.4 | SLO in `load/slo.json` verschaerfen (z. B. p95 20–25 ms, je nach Baseline), dann Flag `"false"` committen und `"true"` committen (SLO-Aenderung allein loest keinen Gate aus) → erwartet Rollback, `Stalled`; zurueck per Revert wie Schritt 9 | 20 min |
+| 10.5 | **Entscheidung mit Begruendung (Team):** SLO aendern / schneller machen / nur Canary / Code ohne Feature ausliefern; passenden Commit pushen | 15–30 min |
+| Doku | Abschnitt Schritt 10 in `docs/lab4/exercise_insights.md` | 20 min |
+| 10.6 Stretch (optional) | Regler hochdrehen oder eigenes langsames Feature | +30–60 min |
+
+Summe Schritt 10 ohne Stretch: **ca. 1,5–2 h**. Jeder Push braucht 2–4 min bis zum Ergebnis.
+
+### C. Schritt 11: Traffic auf prod (optional)
+
+Derselbe k6-Job wie in 10.3; mit 10.3 erledigt. Einzeln ca. 10 min.
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 
