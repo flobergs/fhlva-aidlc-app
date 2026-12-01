@@ -64,7 +64,8 @@ Commit ──▶ helm upgrade ──▶ Pods Ready? ──nein──▶ rollback
 ```
 
 - Ausgeloest wird der Gate durch `spec.test.enable: true` in der HelmRelease. **staging: an, prod: aus** (in Schritt 8 schaltet man ihn fuer prod ein).
-- Der Gate-Pod hat `helm.sh/hook: test` (laeuft nur bei `helm test`) und `hook-delete-policy: before-hook-creation` (wird vor jedem Lauf neu angelegt). Beides sind **Annotations** direkt im Template `charts/beer-tracker/templates/tests/k6-gate.yaml`, die Helm beim Rendern auswertet. Hook-Ressourcen gehoeren nicht zum normalen Release; andere Hook-Arten sind z. B. `pre-install`, `post-upgrade`.
+- Der Gate-Pod hat `helm.sh/hook: test` (laeuft nur bei `helm test`) und `hook-delete-policy: before-hook-creation` (wird vor jedem Lauf neu angelegt). Beides sind **Annotations** direkt im Template `charts/beer-tracker/templates/tests/k6-gate.yaml`, die Helm beim Rendern auswertet. Andere Hook-Arten sind z. B. `pre-install`, `post-upgrade`.
+- **Hook-Ressourcen** = Objekte, die Helm nicht dauerhaft ausrollt, sondern nur zu einem bestimmten Zeitpunkt anlegt (hier: bei `helm test`). Ihr **Manifest** liegt im Release-Secret (`sh.helm.release.v1.beer-tracker.v<n>`, Feld `hooks`), getrennt vom normalen `manifest`; daher `helm get hooks` statt `helm get manifest`. Das **laufende Objekt** (der Gate-Pod) ist ein normaler Pod. Helm verwaltet ihn aber nicht als Teil des Release: Er wird bei Upgrades nicht angepasst und bei `helm uninstall` nicht geloescht. Aufgeraeumt wird nur nach `hook-delete-policy`.
 - Das Template steht in `{{- if .Values.loadTest.enabled }}`: Es wird in beiden Stages **gerendert**. Ob es **laeuft**, entscheidet `spec.test.enable` der HelmRelease. Deshalb gibt es in prod keinen `k6-gate`-Pod, solange der Gate aus ist.
 - Der Gate ist ein **Last- und SLO-Test** (Antwortzeiten, Fehlerquote), kein fachlicher Test.
 - Eine **CI-Pipeline mit Unit-Tests gibt es in diesem Repo nicht**. Die Dockerfiles bauen mit `-DskipTests`. Unit-Tests nur manuell: `cd services/<svc> && mvn test`.
@@ -111,6 +112,7 @@ Reihenfolge der Ressourcen im Ergebnis: nach Art in fester Installationsreihenfo
 | 3 | `values-minikube.yaml` (Repo-Root; pro Cluster, `${CLUSTER_VALUES}`) | `image.repository: statistics-service`, `pullPolicy: Never`, `strategy …`, `env …` |
 | 4 | `deploy/stages/<stage>/helmrelease.yaml` → `spec.values` | `image.tag`, `canary.*` – **das, was ein Release aendert** |
 
+- **Ebene 3 (`values-minikube.yaml`)** beschreibt den **Cluster**, nicht die Stage: was auf minikube anders ist als auf Azure (`values-azure.yaml`). Beispiele: Images heissen kurz `statistics-service` und kommen per `pullPolicy: Never` aus dem Node statt aus einer Registry, `maxSurge: 0` wegen wenig RAM, Ingress-Klasse `nginx` ohne TLS, Datenbank- und Service-URLs. `setup-gitops.sh` setzt `${CLUSTER_VALUES}` beim Einrichten auf eine der beiden Dateien. So bleiben die HelmReleases fuer beide Cluster gleich.
 - Ebenen 2 und 3 stehen in der HelmRelease unter `spec.chart.spec.valuesFiles`, Ebene 4 direkt unter `spec.values`. Flux reicht alles an Helm weiter. `spec.values` ist also keine eigene Konfiguration, sondern **die oberste Werte-Ebene fuer dasselbe Chart**.
 - Nicht gesetzte Schluessel erben von der Ebene darunter. Beispiel: `replicaCount` steht nicht in der HelmRelease, also gilt `1` aus Ebene 1/2.
 - Wirksame Werte ansehen: `helm get values … --all`. Ohne `--all` nur Ebene 4 (`USER-SUPPLIED VALUES`).
@@ -121,6 +123,7 @@ Jedes Service-Chart kann neben dem stable-Deployment ein zweites Deployment `<se
 
 - **Ebene 1** (`charts/<service>/values.yaml`): definiert den `canary:`-Block mit Defaults (aus) und dokumentiert ihn.
 - **Ebene 4** (`deploy/stages/prod/helmrelease.yaml`): schaltet ihn pro Stage ein, z. B. `enabled: true`, `tag: v2`.
+- Kurz: **Das Chart beschreibt, *wie* ein Canary neben der stable-Version laufen kann. Die HelmRelease entscheidet *ob*, mit welchem Tag und mit wie vielen Pods.** Das Verhaeltnis stable : canary ergibt sich aus `replicaCount` (Ebene 1/2) zu `canary.replicas`.
 - Template (`deployment.yaml`): Bei `canary.enabled` entsteht ein zweiter „Track“. `required` bricht das Rendern ab, wenn `canary.tag` leer ist. `canary.env` wird ueber `env` gelegt. Pods tragen `track: stable|canary` und `app.kubernetes.io/version: <tag>`.
 - `service.yaml`: Der normale Service waehlt beide Tracks (gemeinsames `app`-Label). Bei aktivem Canary gibt es zusaetzlich `<release>-<service>-canary` nur fuer `track: canary`; den testet der Gate.
 
@@ -146,11 +149,42 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 
 | Befehl | Zweck |
 |---|---|
-| `minikube status` | Laeuft der Node? |
+| `minikube status` | Laeuft der Node? `host` = Node-Container (Podman), `kubelet` = Node-Agent, der Pods startet, `apiserver` = Kubernetes-API erreichbar, `kubeconfig` = `~/.kube/config` zeigt auf den richtigen Port. Den Update-Hinweis (`minikube 1.39.0 is available`) waehrend des Labs ignorieren |
 | `minikube image ls \| grep <svc>` | Welche Images (Tags) liegen im Node? |
 | `minikube ssh -- sudo crictl images` | derselbe Speicher (containerd im Node), aber direkt im Node mit dem Kubernetes-Standardwerkzeug `crictl`: zeigt zusaetzlich Image-ID und Groesse, also das, was der kubelet sieht |
 | `./scripts/build-images.sh <tag> <svc>` | mit Podman bauen, als `docker.io/library/<svc>:<tag>` in minikube laden (`podman build` → `podman save` → `minikube image load`). Aendert am Cluster nichts |
 | `podman images \| grep <svc>` | Images im Podman-Speicher des Devcontainers (gleiche Image-ID = identischer Inhalt) |
+
+**`minikube image ls` vs. `crictl images` im Detail.** Es gibt nur **einen** Image-Speicher: containerd im Node (`/var/lib/containerd`, Namespace `k8s.io`).
+
+```
+Devcontainer                             Node-Container "minikube"
+minikube image ls ──(ssh)──────────────▶ crictl images ──gRPC (CRI)──▶ containerd ──▶ /var/lib/containerd
+                                         kubelet ───────gRPC (CRI)──▶ (derselbe Socket /run/containerd/containerd.sock)
+```
+
+- **CRI** (Container Runtime Interface) ist die Schnittstelle, ueber die der kubelet mit der Runtime spricht. `crictl` ist der Kommandozeilen-Client dafuer, ein Debug-Werkzeug **im Node**.
+- `minikube image ls` ist ein **Wrapper von aussen**: Es verbindet sich per SSH mit dem Node, ruft dort das Werkzeug der jeweiligen Runtime auf (bei containerd `crictl`, bei Docker-Runtime `docker images`) und gibt eine vereinfachte Liste aus. Es funktioniert deshalb fuer jeden Treiber und jede Runtime gleich.
+- Unterschied in der Ausgabe: `minikube image ls` zeigt nur **Name:Tag**. Images, die nur per Digest gezogen wurden, fehlen dort. Beispiel: der ingress-nginx-Controller (`controller:v1.14.3@sha256:…`) erscheint nur bei `crictl` mit Tag `<none>`.
+- `minikube image load` ist der Gegenweg: Es kopiert das Tar per SSH in den Node und importiert es dort in containerd (`ctr -n k8s.io images import`).
+
+Die Image-Liste von `minikube image ls` (Stand 2026-11-30) nach Herkunft:
+
+| Gruppe | Images | Wer braucht sie |
+|---|---|---|
+| Kubernetes-Kern | `registry.k8s.io/kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, `kube-proxy`, `etcd`, `coredns`, `pause` | Control Plane, DNS. `pause` haelt den Netz-Namespace jedes Pods |
+| minikube | `storage-provisioner`, `kindest/kindnetd` (CNI, Pod-Netz) | Volumes, Pod-Netzwerk. Zwei `kindnetd`-Versionen: die aeltere ist ein unbenutzter Rest |
+| Flux | `ghcr.io/fluxcd/*-controller` | GitOps. `image-reflector`/`image-automation` sind installiert, werden im Lab aber nicht genutzt |
+| App | `docker.io/library/<svc>:latest`, `statistics-service:v2` | von `build-images.sh` geladen. `docker.io/library/` ist das Standard-Praefix fuer Kurznamen |
+| Abhaengigkeiten | `bitnami/postgresql`, `grafana/k6` | Datenbank, k6-Gate |
+
+### Ingress
+
+Kubernetes definiert nur die **API** `kind: Ingress` (Routing-Regeln: Host/Pfad → Service). Damit die Regeln wirken, braucht es einen **Ingress-Controller**, der sie liest und selbst als Reverse-Proxy arbeitet. Der ist **nicht** automatisch im Cluster.
+
+- **Controller**: das minikube-Addon aus `minikube addons enable ingress` (Setup-Schritt). Es installiert ingress-nginx in den Namespace `ingress-nginx`: Controller-Pod plus zwei einmalige Jobs (`admission-create`/`-patch`, `Completed`), die das Zertifikat fuer den Validierungs-Webhook erzeugen. In der Cloud waere es z. B. das Azure Application Gateway.
+- **Regeln**: `charts/beer-tracker/templates/ingress.yaml` im Umbrella-Chart, Klasse `nginx` aus `values-minikube.yaml` (`ingress.class`).
+- Zugriff: `kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80`.
 
 ### Flux
 
@@ -186,7 +220,16 @@ Release-bezogene Befehle (`history`, `get`, `status`, `test`, `rollback`) brauch
 | `kubectl get rs -n <ns> \| grep <svc>` | ReplicaSets: altes (0) und neues (1) nach einem Update |
 | `kubectl get endpoints -n <ns> \| grep <svc>` | auf welche Pod-IPs ein Service zeigt (Canary: 2 vs. 1) |
 | `kubectl get events -n <ns> --sort-by=.lastTimestamp \| tail -20` | Ablauf eines Rollouts |
-| `kubectl logs -n <ns> beer-tracker-k6-gate` | Ergebnis des Gates (SLO-Schwellen ✓/✗) |
+| `kubectl logs -n <ns> beer-tracker-k6-gate` | Ergebnis des Gates (SLO-Schwellen ✓/✗). `kubectl logs` zeigt immer stdout/stderr **eines** Pods, hier des Gate-Pods |
+| `kubectl logs -n <ns> deploy/beer-tracker-statistics-service [-f] [--previous]` | Logs eines Services; `--previous` = Container vor dem letzten Neustart (nach Absturz) |
+| `kubectl logs -n <ns> -l app=<svc> --all-containers` | Logs aller Pods eines Labels, z. B. stable und canary zusammen |
+| `kubectl logs -n flux-system deploy/helm-controller` | was Flux beim Upgrade, Test, Rollback gemacht hat |
+| `minikube logs` | Node-Ebene (kubelet, containerd); nur bei Cluster-Problemen |
+
+Pod-Logs verschwinden mit dem Pod. Der Gate-Pod wird vor jedem Lauf geloescht (`before-hook-creation`), es gibt also nur die Logs des letzten Laufs. **Events** (`kubectl get events`) sind keine Logs, sondern Kubernetes-Meldungen ueber Objekte; sie werden nach etwa einer Stunde geloescht.
+
+| Befehl | Zweck |
+|---|---|
 | `kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80` | App (prod) unter http://localhost:8080 |
 
 ### Beobachten
@@ -200,7 +243,7 @@ Release-bezogene Befehle (`history`, `get`, `status`, `test`, `rollback`) brauch
 
 | Befehl | Zweck |
 |---|---|
-| `git status -sb` | kurzer Status plus Branch-Abgleich (`[ahead n]` = noch nicht gepusht) |
+| `git status -sb` | kurzer Status plus Branch-Abgleich: erste Zeile `## main...origin/main [ahead 1, behind 2]` vergleicht den lokalen Branch mit seinem Upstream. `ahead n` = n lokale Commits noch nicht gepusht, `behind n` = n Commits auf dem Server noch nicht geholt. Grundlage ist der Stand vom letzten `fetch`/`pull`; `git status` fragt den Server **nicht** ab |
 | `git diff` | lokale, noch nicht ge-add-ete Aenderungen pruefen |
 | `git diff --staged` | was im naechsten Commit landen wuerde |
 | `git show <commit>` | einen Commit samt Diff anzeigen |
@@ -218,11 +261,12 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | `$0`, `$1`, `$#`, `$@`, `$?` | Skriptpfad, 1. Argument, Anzahl, alle Argumente, letzter Exit-Code |
 | `a \| b` | stdout von `a` → stdin von `b` (stderr nicht; dafuer `\|&`) |
 | `a \|\| b` / `a && b` | `b` nur bei Fehlschlag / nur bei Erfolg von `a` (Exit-Code 0 = Erfolg) |
-| `<(befehl)` | Process Substitution: Ausgabe als Pseudo-Datei (`/dev/fd/63`), z. B. `diff <(…) <(…)`. Kein `>` dahinter, das waere eine Umleitung ohne Ziel |
+| `<(befehl)` | Process Substitution: Ausgabe als Pseudo-Datei (`/dev/fd/63`), z. B. `diff <(…) <(…)`. Kein `>` dahinter, das waere eine Umleitung ohne Ziel. Dahinter steckt eine **Pipe**, keine Datei (`ls -l <(true)` → `/dev/fd/63 -> pipe:[…]`). Sie lebt nur, solange der eine Befehl laeuft, kann nur einmal von vorn nach hinten gelesen werden und ist danach weg (`f=<(echo x); cat $f` → `No such file`) |
 | `diff a b` vs. `git diff` | `diff`: zwei beliebige Dateien, klassisches Format (`1c1`, `<`/`>`; `-u` fuer Unified). `git diff`: Versionen im Repo, immer Unified-Format, farbig; `--no-index` fuer beliebige Dateien, `--word-diff` wortgenau |
+| Unified-Format | Standardformat fuer Patches: Kopf `--- a/datei` / `+++ b/datei`, dann Bloecke (*Hunks*) mit `@@ -12,7 +12,8 @@` (alt ab Zeile 12, 7 Zeilen; neu ab Zeile 12, 8 Zeilen). Zeilen mit `-` entfernt, `+` hinzugefuegt, Leerzeichen = unveraenderter Kontext (3 Zeilen). „Unified“, weil alt und neu in **einer** Liste stehen statt getrennt. `patch` und `git apply` lesen dieses Format |
 | `sed` | **s**tream **ed**itor: `s/alt/neu/`, `-n '2,13p'`, `-i` |
 | `grep -n -A2 muster datei` | Treffer mit Zeilennummer plus 2 Folgezeilen |
-| `trap '…' EXIT` | Aufraeumen beim Skriptende, auch bei Fehler |
+| `trap '…' EXIT` | registriert einen Befehl, den die Shell beim **Beenden** ausfuehrt: normales Ende, `exit`, Abbruch durch `set -e`, Ctrl+C (SIGINT), `kill` (SIGTERM). Nicht bei `kill -9` (SIGKILL), das kann kein Prozess abfangen. In `build-images.sh`: `TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT` legt ein Temp-Verzeichnis fuer die `podman save`-Tars an und loescht es garantiert wieder, auch wenn der Build mittendrin scheitert. Einfache Anfuehrungszeichen: `$TMP` wird erst beim Ausfuehren eingesetzt |
 
 ## 5. Ablauf der Uebung (Stand)
 
