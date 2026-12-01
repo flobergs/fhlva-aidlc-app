@@ -1,0 +1,129 @@
+# Lab 4 – Verlauf der Uebungsschritte (ab Schritt 6)
+
+Was in den Schritten nach dem Setup aus [`docs/lab-4-student-guide.md`](../lab-4-student-guide.md) passiert ist: Ablauf, Zeiten, Befunde, Logs. Konzepte und Befehle stehen in [`helm_insights.md`](helm_insights.md), das Setup in [`setup_insights.md`](setup_insights.md).
+
+Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revision 2. Alle Services auf `latest`. Gate in staging an, in prod aus.
+
+## Ueberblick
+
+| Schritt | Commit | Stage | Ergebnis | Helm-Revision |
+|---|---|---|---|---|
+| 6 Release nach staging | `83d1d3b` statistics-service tag update to v2 | staging | Gate gruen, `statistics-service:v2` laeuft | 3 (2026-11-28 17:22) |
+| 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
+| 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
+| 9 Revert, promote/abort | offen | prod | | |
+
+## Schritt 6: Release nach staging
+
+**Was man tut:** `./scripts/build-images.sh v2 statistics-service`, dann in `deploy/stages/staging/helmrelease.yaml` `statistics-service.image.tag: v2` setzen, committen und pushen.
+
+**Was passiert:**
+
+1. `build-images.sh` baut mit Podman und laedt das Image als `docker.io/library/statistics-service:v2` in minikube. Am Cluster aendert sich dadurch **nichts**: Ein Image im Node ist nur verfuegbar, es wird erst durch eine geaenderte HelmRelease benutzt.
+2. Ohne Code-Aenderung hat `v2` dieselbe Image-ID wie `latest` (`c1a1fec4d1e3c`). Es ist nur ein zweiter Name fuer denselben Inhalt.
+3. Flux holt den Commit (≤ 1 min) → `helm upgrade` (Revision 3) → Deployment-Rolling-Update. Wegen `maxSurge: 0, maxUnavailable: 1` (`values-minikube.yaml`) stoppt erst der alte Pod, dann startet der neue. Das bedeutet einige Sekunden Ausfall, `Startup probe failed` waehrend des Spring-Boot-Starts ist normal.
+4. Danach `helm test`: Der `beer-tracker-k6-gate`-Pod wird neu angelegt (`before-hook-creation`), laeuft ~1 min und endet `Completed`. HelmRelease: `Helm test succeeded … 1 test hook completed successfully`.
+
+**Befunde:**
+
+- Auch der k6-Gate-Pod wird bei jedem Upgrade „erneuert“, obwohl sich an ihm nichts aendert. Er ist ein Test-Hook und wird bei jedem `helm test` neu erzeugt.
+- Die anderen Services laufen weiter, weil ihr gerendertes Deployment gleich bleibt. Kubernetes tauscht nur Pods aus, deren Pod-Template sich geaendert hat.
+- Der Gate prueft die SLOs aus `load/slo.json` (Lab 3, `health-notification-service`): `notifications_list` und `notifications_acknowledge` mit p95 < 500 ms und Fehlerquote, plus eine Gesamt-Fehlerquote < 1 % ueber **alle** Requests (auch an andere Services, z. B. statistics).
+
+## Schritt 7: Canary in prod
+
+**Was man tut:** In `deploy/stages/prod/helmrelease.yaml` unter `statistics-service` `canary: {enabled: true, tag: v2, replicas: 1, env: {}}`, committen und pushen. Gate in prod bleibt aus.
+
+**Was passiert:** Upgrade auf prod-Revision 3. Das Chart rendert ein zweites Deployment `beer-tracker-statistics-service-canary` mit Pod-Label `track: canary` und einen zweiten Service `beer-tracker-statistics-service-canary`. Kein Test, weil `test.enable: false`.
+
+**Befunde:**
+
+- `kubectl get pods -n beer-tracker-prod -L track,app.kubernetes.io/version`: ein Pod `stable`/`latest` und ein Pod `canary`/`v2`.
+- `kubectl get endpoints`: Der normale Service zeigt auf **2** Pod-IPs (stable + canary), der Canary-Service auf **1**. Echte Nutzer landen also zu ≈ 50 % auf v2 (`canary.replicas : replicaCount` = 1 : 1). Der Canary-Service ist fuer gezielte Tests (Gate) da.
+- Der stable-Pod wurde **nicht** neu gestartet: Sein Deployment ist unveraendert.
+- Die beiden Canary-Bloecke: `charts/statistics-service/values.yaml` definiert ihn (aus), die HelmRelease schaltet ihn ein. Siehe [`helm_insights.md`](helm_insights.md), Abschnitt Canary.
+
+## Schritt 8: Kaputter Canary, vom Gate gestoppt
+
+**Was man tut** (ein Commit, `fcc2c7c`):
+
+```diff
+   test:
+-    enable: false
++    enable: true
+ …
+       canary:
+         enabled: true
+-        tag: v2
++        tag: v3
+         replicas: 1
+-        env: {}
++        env:
++          BEER_TRACKING_INTERNAL_URL: "http://beer-tracker-beer-tracking-service:9999"
+```
+
+Vorher `./scripts/build-images.sh v3 statistics-service`. Wieder dieselbe Image-ID: **Kaputt ist nur die Konfiguration**, nicht der Code. `canary.env` wird im Template per `merge` nur ueber das `env` des Canary-Tracks gelegt; der stable-Pod behaelt `:8082`.
+
+**Ablauf** (beobachtet mit einer Poll-Schleife auf HelmRelease-Conditions und Pods):
+
+| Zeit | HelmRelease-Conditions | Pods (Canary, Gate) | Revision |
+|---|---|---|---|
+| 17:21:20 | Commit geholt, `Progressing` | v2-Canary gestoppt (`maxSurge: 0`), v3 startet | 4 Upgrade |
+| 17:21:47 | `AwaitingTests` | v3 Ready, `k6-gate` Running | |
+| 17:22:05 | | `k6-gate` Failed nach ~15 s | |
+| 17:22:08 | `Ready=False/TestFailed` | Rollback: v2 startet, v3 wird beendet | 5 „Rollback to 3“ |
+| 17:22:33 | `Remediated=True/RollbackSucceeded`, `ProgressingWithRetry` | nur v2 | |
+| 17:22:42 | Retry | v3 startet erneut | 6 Upgrade |
+| 17:23:22 | `TestFailed` | `k6-gate` Failed | |
+| 17:23:26 | Rollback | v2 zurueck | 7 „Rollback to 5“ |
+| 17:23:50 | **`Stalled=True/RetriesExceeded`** | stable `latest` + Canary `v2` | |
+
+Gesamt ab Push ca. **2,5 Minuten**. Pro Durchlauf: Upgrade → Pod Ready (~25 s) → Gate (~15 s) → Rollback.
+
+**Gate-Log** (`kubectl logs -n beer-tracker-prod beer-tracker-k6-gate`, zweiter Lauf):
+
+```
+level=warning msg="Request Failed" error="Get \"http://beer-tracker-statistics-service-canary:8084/statistics/me\": request timeout"
+http_req_failed  ✗ 'rate<0.01' rate=14.28%      (1 out of 7)
+http_req_duration  max=10s  p(95)=7.01s
+{name:notifications_list}       0 out of 0
+level=error msg="thresholds on metrics 'http_req_failed' were crossed; at least one has abortOnFail enabled, stopping test prematurely"
+Run [100%] setup()   gate [0%]
+```
+
+- Der Gate testet ueber den **Canary-Service** (`…-canary:8084`): Das Template `k6-gate.yaml` setzt `STATISTICS_URL` automatisch auf den `-canary`-Service, wenn `canary.enabled` ist.
+- Die Ursache sieht man direkt: `/statistics/me` auf dem Canary laeuft in den **Timeout** (10 s). Der Canary ruft intern beer-tracking-service auf Port 9999 auf, den es nicht gibt.
+- Der Test brach schon in `setup()` ab (`gate [0%]`). Deshalb haben die SLO-Schritte `0 out of 0` Requests und die Latenz-Schwellen sind gruen (`p(95)=0s`). **Gruen heisst hier nicht „in Ordnung“.** Entscheidend war die Gesamt-Fehlerquote mit `abortOnFail`.
+
+**Befunde:**
+
+- `helm history` zeigt die Upgrades 4 und 6 als `superseded` / „Upgrade complete“, **nicht** als `failed`: Das Upgrade hat geklappt, gescheitert ist der Test danach. Den Fehlschlag sieht man in den Events (`TestFailed`) und Conditions, nicht in der History.
+- Ein Rollback ist eine **neue Revision** (5, 7) mit altem Inhalt. Revisionen werden nie ueberschrieben.
+- Zwei Fehlschlaege pro schlechtem Commit kommen von `upgrade.remediation.retries: 1`: Versuch plus ein Retry.
+- Der zurueckgekehrte v2-Canary hat denselben ReplicaSet-Hash `d778954cb` wie in Schritt 7: Gleiches Pod-Template ergibt dasselbe ReplicaSet, Kubernetes skaliert es wieder hoch.
+- **Nutzerauswirkung:** Waehrend v3 je ~40 s lief, schickte der normale Service einen Teil echter Anfragen an den kaputten Pod. Der Gate verhindert, dass eine schlechte Version **bleibt**, nicht den kurzen Kontakt. Fuer weniger Auswirkung braucht man kleinere Canary-Anteile (Service-Mesh, Flagger) oder einen Test vor dem Einhaengen in den normalen Service.
+- **Git ≠ Cluster:** In Git steht v3, im Cluster laeuft v2 (Revision 7). Flux versucht es nicht mehr, bis ein neuer Commit kommt. `Stalled` ist das Signal: „Git reparieren“.
+
+## Schritt 9: Zurueck in einen guten Zustand
+
+Offen. Plan: `git revert --no-edit fcc2c7c` (stellt Gate aus, Canary `v2`, `env: {}` wieder her) → push → erwartet `READY True` mit einer neuen Revision 8, ohne Test. Danach Canary **promoten** (`image.tag: v2`, `canary.enabled: false`) oder **abbrechen** (`canary.enabled: false`).
+
+## Logs und Status spaeter nachsehen
+
+| Was | Befehl | Haltbarkeit |
+|---|---|---|
+| Gate-Log | `kubectl logs -n <ns> beer-tracker-k6-gate` | nur der **letzte** Lauf; der Pod bleibt bis zum naechsten `helm test` (`before-hook-creation`) |
+| Nur Ergebnis | `kubectl logs -n <ns> beer-tracker-k6-gate \| sed -n '/THRESHOLDS/,$p'` | wie oben |
+| Fehlerzeilen | `kubectl logs -n <ns> beer-tracker-k6-gate \| grep -E 'level=(warning\|error)'` | wie oben |
+| Flux-Ereignisse | `kubectl get events -n <ns> --field-selector involvedObject.kind=HelmRelease --sort-by=.lastTimestamp` | ca. 1 Stunde |
+| Flux-Details | `kubectl logs -n flux-system deploy/helm-controller \| grep beer-tracker-prod` | bis zum Neustart des Controllers |
+| Revisionen | `helm history beer-tracker -n <ns>` | nur die letzten **5** Revisionen (Flux-Default `spec.maxHistory: 5`), aeltere werden geloescht |
+| Gerenderte Werte einer Revision | `helm get values beer-tracker -n <ns> --revision 4` | wie oben |
+
+### Warum `kubectl logs … beer-tracker-k6-gate` genau den letzten Lauf zeigt
+
+- Der Gate-Pod wird **nicht neu gestartet**, sondern bei jedem `helm test` **geloescht und neu angelegt** (`before-hook-creation`), mit demselben Namen, aber einer neuen UID (z. B. `3fba794f…`, angelegt 17:23:08). `restartPolicy: Never`, `restartCount: 0`.
+- `kubectl logs <pod>` liefert das **gesamte** stdout/stderr des Containers in **diesem** Pod seit seinem Start. Weil jeder Lauf ein neuer Pod ist, ist „ganzes Log“ = „Log des letzten Laufs“.
+- Technisch: containerd schreibt die Container-Ausgabe im Node nach `/var/log/pods/<ns>_<pod>_<uid>/<container>/<restart>.log` (hier `…/k6/0.log`). `kubectl logs` → API-Server → kubelet auf dem Node → liest diese Datei. Wird der Pod geloescht, loescht der kubelet das Verzeichnis, das Log ist weg.
+- Bei einem **Neustart im selben Pod** (z. B. Absturz eines Service-Containers) entsteht `1.log`, `2.log` …; `kubectl logs` zeigt den aktuellen Container, `kubectl logs --previous` den davor. Aeltere sind nicht mehr abrufbar.
+- Dauerhaft aufbewahren ginge nur mit Log-Sammlung ausserhalb des Pods (z. B. Dynatrace, Loki) oder manuell: `kubectl logs … > gate-v3.log`.

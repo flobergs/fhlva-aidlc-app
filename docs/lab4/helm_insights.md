@@ -1,6 +1,6 @@
 # Helm, Flux & Co. – Zusammenhaenge in Lab 4
 
-Lernnotizen aus Lab 4 (Stages, Gate und Canary mit Flux). Wird laufend ergaenzt. Setup-Probleme stehen in [`setup_problems.md`](setup_problems.md), der Setup-Verlauf in [`setup_insights.md`](setup_insights.md).
+Lernnotizen aus Lab 4 (Stages, Gate und Canary mit Flux). Wird laufend ergaenzt. Setup-Probleme stehen in [`setup_problems.md`](setup_problems.md), der Setup-Verlauf in [`setup_insights.md`](setup_insights.md), der Verlauf der Uebungsschritte in [`exercise_insights.md`](exercise_insights.md).
 
 ## 1. Die Werkzeuge und ihre Rolle
 
@@ -339,6 +339,8 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | 5 | Umsehen, App ueber Ingress oeffnen | erledigt |
 | 6 | Release `statistics-service:v2` nach staging, Gate gruen (Revision 3) | erledigt (2026-11-28) |
 | 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50), prod Revision 3; normaler Service 2 Endpoints, Canary-Service 1 | erledigt (2026-11-30) |
-| 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` | in Arbeit (2026-12-01) |
+| 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` (Ablauf: `exercise_insights.md`) | erledigt (2026-12-01) |
 | 9 | `git revert`, dann Canary promoten oder abbrechen | offen |
 | 10 | eigene Uebung: „slow feature“ des eigenen Services | offen |
+
+Beobachtungen, Zeitablaeufe und Logs der Uebungsschritte 6–9: [`exercise_insights.md`](exercise_insights.md).
