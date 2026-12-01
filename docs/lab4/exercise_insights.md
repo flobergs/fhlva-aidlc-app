@@ -11,7 +11,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 6 Release nach staging | `83d1d3b` statistics-service tag update to v2 | staging | Gate gruen, `statistics-service:v2` laeuft | 3 (2026-11-28 17:22) |
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
-| 9 Revert, promote/abort | offen | prod | | |
+| 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`, Git = Cluster; promote/abort offen | 8 (2026-12-01 17:56) |
 
 ## Schritt 6: Release nach staging
 
@@ -106,7 +106,35 @@ Run [100%] setup()   gate [0%]
 
 ## Schritt 9: Zurueck in einen guten Zustand
 
-Offen. Plan: `git revert --no-edit fcc2c7c` (stellt Gate aus, Canary `v2`, `env: {}` wieder her) → push → erwartet `READY True` mit einer neuen Revision 8, ohne Test. Danach Canary **promoten** (`image.tag: v2`, `canary.enabled: false`) oder **abbrechen** (`canary.enabled: false`).
+**Revert erledigt (2026-12-01):** Doku-Commit `a977529`, dann Revert `db57a6a`. Ergebnis 17:56:32: prod-Revision 8 „Upgrade complete“, `READY True`, kein Gate-Lauf (Gate wieder aus). Pods unveraendert (stable `latest`, Canary `v2` …`5nh5l`), weil Revision 8 inhaltlich Revision 3/7 entspricht. Der alte Gate-Pod (`Error`) bleibt stehen, bis wieder ein `helm test` laeuft.
+
+Vorgehen: Doku zuerst committen, dann den v3-Commit per **Commit-ID** zuruecknehmen. Der Revert stellt Gate aus, Canary `v2` und `env: {}` wieder her. Erwartet: `READY True` mit einer neuen Revision 8, ohne Test. Danach Canary **promoten** (`image.tag: v2`, `canary.enabled: false`) oder **abbrechen** (`canary.enabled: false`).
+
+```bash
+# 1. Doku committen und pushen (loest kein Upgrade aus: ChartVersion, HelmReleases unveraendert)
+git add docs/lab4/helm_insights.md docs/lab4/exercise_insights.md
+git status -sb                         # nur diese 2 Dateien staged
+git commit -m "lab4 exercise insights"
+git push
+
+# 2. Pruefen, welcher Commit zurueckgenommen wird
+git log --oneline -3                   # <neu> Doku, fcc2c7c canary statistics-service v3, 794cdb5 …
+
+# 3. Genau diesen Commit zuruecknehmen – per ID, NICHT HEAD (HEAD waere jetzt der Doku-Commit)
+git revert --no-edit fcc2c7c
+git show --stat HEAD                   # "Revert "canary statistics-service v3"", nur helmrelease.yaml
+git show HEAD                          # Diff: enable true→false, tag v3→v2, env → {}
+
+# 4. Pushen
+git push
+```
+
+Hinweise zu `git revert`:
+
+- `git revert <commit>` legt einen **neuen** Commit mit dem Gegenteil genau dieses Commits an. Die Historie bleibt erhalten (anders als `git reset`, das Commits entfernt und einen Force-Push braeuchte).
+- Er beruehrt nur die Dateien des zurueckgenommenen Commits. Nicht committete Aenderungen an anderen Dateien bleiben unangetastet und landen nicht im Revert-Commit. Git verweigert nur, wenn eine betroffene Datei selbst lokal geaendert ist.
+- `--no-edit` uebernimmt die Standard-Nachricht `Revert "<alte Nachricht>"` ohne Editor.
+- `HEAD` = letzter Commit, `HEAD~1` = der davor. Die Commit-ID ist eindeutig, unabhaengig davon, was danach committet wurde.
 
 ## Logs und Status spaeter nachsehen
 

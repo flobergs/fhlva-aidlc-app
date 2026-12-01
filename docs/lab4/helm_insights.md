@@ -313,6 +313,9 @@ Pod-Logs verschwinden mit dem Pod. Der Gate-Pod wird vor jedem Lauf geloescht (`
 | `git commit -am "…"` | **alle** geaenderten Dateien committen (Vorsicht: auch ungewollte) |
 | `git add <datei> && git commit -m "…"` | nur gezielt diese Datei committen |
 | `git revert --no-edit HEAD` | letzten Commit durch einen Gegen-Commit rueckgaengig machen (Weg zurueck nach `Stalled`) |
+| `git revert --no-edit <commit-id>` | genau diesen Commit zuruecknehmen, egal wie viele danach kamen; nur dessen Dateien, nicht committete Aenderungen an anderen Dateien bleiben unberuehrt (Ablauf: `exercise_insights.md`, Schritt 9) |
+| `git log --oneline -3` | letzte 3 Commits mit Kurz-ID, vor jedem Revert pruefen |
+| `git show --stat HEAD` | welche Dateien der letzte Commit aendert |
 
 Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main`) zu uebernehmen, mit Diff, Review und optional CI-Pruefungen vor dem Merge. In Lab 4 loest erst der Merge nach `main` das Deployment aus. Ein direkter Push auf `main` wirkt gleich, nur ohne Pruefschritt.
 
@@ -340,7 +343,7 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | 6 | Release `statistics-service:v2` nach staging, Gate gruen (Revision 3) | erledigt (2026-11-28) |
 | 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50), prod Revision 3; normaler Service 2 Endpoints, Canary-Service 1 | erledigt (2026-11-30) |
 | 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` (Ablauf: `exercise_insights.md`) | erledigt (2026-12-01) |
-| 9 | `git revert`, dann Canary promoten oder abbrechen | offen |
+| 9 | `git revert` (`db57a6a`, prod Revision 8, `READY True`), dann Canary promoten oder abbrechen | Revert erledigt (2026-12-01), promote/abort offen |
 | 10 | eigene Uebung: „slow feature“ des eigenen Services | offen |
 
 Beobachtungen, Zeitablaeufe und Logs der Uebungsschritte 6–9: [`exercise_insights.md`](exercise_insights.md).
