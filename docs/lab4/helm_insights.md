@@ -150,6 +150,31 @@ Jedes Service-Chart kann neben dem stable-Deployment ein zweites Deployment `<se
 - Template (`deployment.yaml`): Bei `canary.enabled` entsteht ein zweiter „Track“. `required` bricht das Rendern ab, wenn `canary.tag` leer ist. `canary.env` wird ueber `env` gelegt, **nur fuer den Canary-Track** (Schritt 8: `canary.env.BEER_TRACKING_INTERNAL_URL` mit Port 9999 aendert nur den Canary-Pod; der stable-Pod behaelt die URL aus `values-minikube.yaml`. Ein `statistics-service.env.…` in der HelmRelease wuerde dagegen beide Tracks treffen). Pods tragen `track: stable|canary` und `app.kubernetes.io/version: <tag>`.
 - `service.yaml`: Der normale Service waehlt beide Tracks (gemeinsames `app`-Label). Bei aktivem Canary gibt es zusaetzlich `<release>-<service>-canary` nur fuer `track: canary`; den testet der Gate.
 
+**Template-Syntax kurz** (Go-Templates plus Funktionen):
+
+| Element | Bedeutung |
+|---|---|
+| `{{ … }}` / `{{- … }}` / `{{ … -}}` | Template-Aktion; `-` entfernt Leerraum/Zeilenumbruch links bzw. rechts davon |
+| `funktion arg1 arg2` | Funktionsaufruf: **Leerzeichen** trennen Argumente, keine Kommas, keine Klammern um die Argumente |
+| `( … )` | Verschachtelung: Ergebnis eines inneren Aufrufs als **ein** Argument |
+| `"name"` | String-Literal. `.Values.x` = Wert aus den Values. `dict`, `list`, `required` ohne `"…"` = **Funktionsnamen** |
+| `a \| f b` | Pipe: `a` wird **letztes** Argument von `f`, also `f b a` |
+| `$x := …` / `$x = …` | Variable anlegen / neu zuweisen |
+| `.` und `$` | `.` = aktueller Kontext (in `range` das aktuelle Element), `$` = oberste Ebene |
+
+| Funktion | Herkunft | Wirkung |
+|---|---|---|
+| `dict "k1" v1 "k2" v2` | Sprig | Map aus abwechselnd Schluessel/Wert; `dict` ohne Argumente = leere Map |
+| `list a b` / `append $liste x` | Sprig | Liste; `append` gibt eine **neue** Liste zurueck (daher `$tracks = append $tracks …`) |
+| `default STANDARD WERT` | Sprig | `WERT`, ausser er ist leer (nil, `""`, `0`, `false`, leere Map/Liste); dann `STANDARD`. Mit Pipe: `WERT \| default STANDARD` |
+| `merge ZIEL QUELLE…` | Sprig | Schluessel aus QUELLE nur ergaenzen, wenn ZIEL sie nicht hat; aendert ZIEL |
+| `deepCopy X` | Sprig | tiefe Kopie |
+| `required "Meldung" WERT` | **Helm** | `WERT`, oder Abbruch des Renderns mit „Meldung“, wenn leer |
+| `toYaml`, `include`, `tpl` | Helm | YAML ausgeben, benannte Templates einbinden |
+| `printf`, `eq`, `and`, `range`, `if`, `with` | Go-Template | Formatierung, Vergleich, Schleife, Bedingung, Kontextwechsel |
+
+**Sprig** ist kein Tippfehler: Es ist die Funktionsbibliothek fuer Go-Templates (Masterminds/sprig, ca. 100 Funktionen fuer Strings, Listen, Maps, Mathe, Datum), die Helm von Haus aus einbindet. Doku: https://masterminds.github.io/sprig/ und https://helm.sh/docs/chart_template_guide/function_list/.
+
 **Wie der `env`-Merge im Template funktioniert** (`charts/statistics-service/templates/deployment.yaml`, Zeilen 8–12):
 
 1. Vor dem Template hat Helm die Werte-Ebenen 1–4 schon zu **einem** `.Values` zusammengefuehrt. `.Values.env` enthaelt also die URL mit `:8082` aus `values-minikube.yaml`.
