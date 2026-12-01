@@ -147,8 +147,19 @@ Jedes Service-Chart kann neben dem stable-Deployment ein zweites Deployment `<se
 - **Ebene 1** (`charts/<service>/values.yaml`): definiert den `canary:`-Block mit Defaults (aus) und dokumentiert ihn.
 - **Ebene 4** (`deploy/stages/prod/helmrelease.yaml`): schaltet ihn pro Stage ein, z. B. `enabled: true`, `tag: v2`.
 - Kurz: **Das Chart beschreibt, *wie* ein Canary neben der stable-Version laufen kann. Die HelmRelease entscheidet *ob*, mit welchem Tag und mit wie vielen Pods.** Das Verhaeltnis stable : canary ergibt sich aus `replicaCount` (Ebene 1/2) zu `canary.replicas`.
-- Template (`deployment.yaml`): Bei `canary.enabled` entsteht ein zweiter „Track“. `required` bricht das Rendern ab, wenn `canary.tag` leer ist. `canary.env` wird ueber `env` gelegt. Pods tragen `track: stable|canary` und `app.kubernetes.io/version: <tag>`.
+- Template (`deployment.yaml`): Bei `canary.enabled` entsteht ein zweiter „Track“. `required` bricht das Rendern ab, wenn `canary.tag` leer ist. `canary.env` wird ueber `env` gelegt, **nur fuer den Canary-Track** (Schritt 8: `canary.env.BEER_TRACKING_INTERNAL_URL` mit Port 9999 aendert nur den Canary-Pod; der stable-Pod behaelt die URL aus `values-minikube.yaml`. Ein `statistics-service.env.…` in der HelmRelease wuerde dagegen beide Tracks treffen). Pods tragen `track: stable|canary` und `app.kubernetes.io/version: <tag>`.
 - `service.yaml`: Der normale Service waehlt beide Tracks (gemeinsames `app`-Label). Bei aktivem Canary gibt es zusaetzlich `<release>-<service>-canary` nur fuer `track: canary`; den testet der Gate.
+
+**Wie der `env`-Merge im Template funktioniert** (`charts/statistics-service/templates/deployment.yaml`, Zeilen 8–12):
+
+1. Vor dem Template hat Helm die Werte-Ebenen 1–4 schon zu **einem** `.Values` zusammengefuehrt. `.Values.env` enthaelt also die URL mit `:8082` aus `values-minikube.yaml`.
+2. Zeile 8 baut eine Liste `$tracks` mit einem Eintrag (`dict`) fuer stable: `tag` = `image.tag`, `replicas` = `replicaCount`, `env` = `.Values.env` unveraendert.
+3. Zeile 10 haengt bei `canary.enabled` einen zweiten Eintrag an, mit `env` = `merge (deepCopy canary.env) env`.
+   - Sprig-`merge $ziel $quelle`: Schluessel aus `$quelle` werden nur ergaenzt, wenn `$ziel` sie **noch nicht hat**. Das **erste** Argument gewinnt. Hier also: Canary-Werte gewinnen, fehlende Variablen kommen aus `env`.
+   - `merge` veraendert sein erstes Argument. `deepCopy` sorgt dafuer, dass `.Values.canary.env` selbst unberuehrt bleibt. `| default dict` verhindert einen Fehler, wenn `env` leer ist.
+4. `range $tracks` (Zeile 12) erzeugt pro Eintrag ein Deployment. Innerhalb der Schleife ist `.` der Track-Eintrag (`.env`, `.tag`, `.suffix`), `$` die oberste Ebene (`$.Values`, `$.Release`). Die Zeilen 56–62 schreiben `.env` als `env:`-Liste, mit `range` ueber ein dict alphabetisch sortiert.
+
+Lokal gerendert fuer Schritt 8: stable `BEER_TRACKING_INTERNAL_URL=…:8082`, canary `…:9999`, die anderen drei Variablen in beiden gleich. `env` hat zudem Vorrang vor `envFrom` (ConfigMap, Secret) bei gleichem Namen.
 
 | Phase | Aenderung in der HelmRelease |
 |---|---|
