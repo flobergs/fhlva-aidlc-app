@@ -175,6 +175,10 @@ Jedes Service-Chart kann neben dem stable-Deployment ein zweites Deployment `<se
 
 **Sprig** ist kein Tippfehler: Es ist die Funktionsbibliothek fuer Go-Templates (Masterminds/sprig, ca. 100 Funktionen fuer Strings, Listen, Maps, Mathe, Datum), die Helm von Haus aus einbindet. Doku: https://masterminds.github.io/sprig/ und https://helm.sh/docs/chart_template_guide/function_list/.
 
+- **Liste von dicts** = wie ein JSON-Array von Objekten: jedes dict ein Datensatz (ein Track), die Liste die Sammlung. So steht der Deployment-Block nur einmal im Template; `range` erzeugt ihn pro Track (1 oder 2).
+- **Veraenderbarkeit**: Listen-Funktionen (`append`, `prepend`, `concat`) liefern eine **neue** Liste. **dicts sind veraenderbar**: `set`, `unset`, `merge` aendern das dict selbst. Deshalb `deepCopy` vor `merge`, sonst wuerde `.Values.canary.env` mitveraendert.
+- Lernhilfen: Einstieg [Getting Started](https://helm.sh/docs/chart_template_guide/getting_started/), [Functions and Pipelines](https://helm.sh/docs/chart_template_guide/functions_and_pipelines/), [Flow Control](https://helm.sh/docs/chart_template_guide/control_structures/), [Variables](https://helm.sh/docs/chart_template_guide/variables/). Fortgeschritten: [Go `text/template`](https://pkg.go.dev/text/template) (Sprache selbst), [Sprig Lists](https://masterminds.github.io/sprig/lists.html) / [Dicts](https://masterminds.github.io/sprig/dicts.html), [Helm Tips and Tricks](https://helm.sh/docs/howto/charts_tips_and_tricks/), [Debugging Templates](https://helm.sh/docs/chart_template_guide/debugging/).
+
 **Wie der `env`-Merge im Template funktioniert** (`charts/statistics-service/templates/deployment.yaml`, Zeilen 8–12):
 
 1. Vor dem Template hat Helm die Werte-Ebenen 1–4 schon zu **einem** `.Values` zusammengefuehrt. `.Values.env` enthaelt also die URL mit `:8082` aus `values-minikube.yaml`.
