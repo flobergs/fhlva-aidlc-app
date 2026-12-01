@@ -85,6 +85,33 @@ for s in staging prod; do kubectl -n beer-tracker-$s wait helmrelease/beer-track
 
 Vorbeugung: Waehrend lange Skripte laufen, den Ordner in VS Code nicht wechseln; vor einem geplanten Neustart `minikube stop`.
 
+## Pause: herunterfahren und spaeter fortsetzen
+
+Ziel: Cluster-Zustand behalten (Flux, Stages, Images, DNS-Fix), also **kein** `minikube delete` und **kein** „Rebuild Container“.
+
+Herunterfahren:
+
+```bash
+git status -sb                 # alles committet und gepusht? (Git ist der Soll-Zustand)
+minikube stop                  # Node-Container sauber stoppen (etcd, Volumes bleiben)
+```
+
+Danach VS Code schliessen (stoppt den Devcontainer). Optional, um RAM unter Windows freizugeben: Podman Desktop beenden bzw. in PowerShell `wsl --shutdown`.
+
+Fortsetzen:
+
+1. Podman Desktop starten (Podman-Machine), VS Code oeffnen, „Reopen in Container“ (nicht Rebuild).
+2. Im Devcontainer-Terminal:
+
+```bash
+rm -rf /run/libpod /run/containers/storage /run/containers/networks   # veralteten Laufzeit-Zustand entfernen (harmlos, wenn keiner da ist)
+devcontainer-minikube-start --memory=6144
+kubectl get nodes                                   # Ready
+kubectl get helmreleases -A                         # nach 1–3 min beide READY True
+```
+
+Die Pods starten neu (Java-Services ~1–2 min). Flux holt Git und gleicht ab; Commits aus der Pause werden dabei ausgerollt. Der DNS-Fix am Podman-Netz bleibt bei einem Neustart erhalten. Nur nach Rebuild oder `minikube delete` ist die volle Reihenfolge unten noetig.
+
 ## Reihenfolge, die funktioniert hat (Variante A)
 
 ```bash

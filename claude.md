@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Vorarbeit (Schritte 1–4, Variante A, 6 GiB) ist abgeschlossen (2026-11-27): `kubectl get helmreleases -A` zeigt fuer staging und prod `READY True`. Kein `minikube delete` mehr bis zum Lab; dort geht es mit Schritt 5 der Anleitung weiter. Ordnerwechsel in VS Code startet den Devcontainer neu und stoppt minikube; Reparatur ohne Datenverlust siehe setup_insights.md. Stand, Erkenntnisse und offene Punkte: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md).
+Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statistics-service:v2`, beide HelmReleases `READY True`. Offen ist Schritt 10 (`docs/lab-4-slow-features.md`, eigenes SLO brechen). Nach einer Pause: minikube wieder starten wie in [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“ (kein `minikube delete`, kein Rebuild). Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insights.md), Konzepte: [`docs/lab4/helm_insights.md`](docs/lab4/helm_insights.md).
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 

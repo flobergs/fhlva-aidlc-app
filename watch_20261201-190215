@@ -1,0 +1,39 @@
+NAME                                                        READY   STATUS    RESTARTS       AGE    TRACK    VERSION                                        
+beer-tracker-auth-service-5784db9546-q68bh                  1/1     Running   2 (4d4h ago)   4d4h   stable   latest                                         
+beer-tracker-beer-tracking-service-6d695f5bb6-d79fz         1/1     Running   2 (4d4h ago)   4d4h   stable   latest                                         
+beer-tracker-frontend-5bd778d695-bzgdj                      1/1     Running   1 (4d4h ago)   4d4h   stable   latest                                         
+beer-tracker-health-notification-service-6d7d98b8f4-tqjnw   1/1     Running   2 (4d4h ago)   4d4h   stable   latest                                         
+beer-tracker-k6-gate                                        0/1     Error     0              99m                                                            
+beer-tracker-statistics-service-b764c4d5-8stvr              1/1     Running   0              11m    stable   v2                                             
+postgresql-0                                                1/1     Running   1 (4d4h ago)   4d4h            18.7.0                                         
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+                                                                                                                                                            
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
