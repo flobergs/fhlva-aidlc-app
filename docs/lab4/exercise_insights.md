@@ -11,7 +11,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 6 Release nach staging | `83d1d3b` statistics-service tag update to v2 | staging | Gate gruen, `statistics-service:v2` laeuft | 3 (2026-11-28 17:22) |
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
-| 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`, Git = Cluster; promote/abort offen | 8 (2026-12-01 17:56) |
+| 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
 
 ## Schritt 6: Release nach staging
 
@@ -127,6 +127,17 @@ git show HEAD                          # Diff: enable true→false, tag v3→v2,
 
 # 4. Pushen
 git push
+```
+
+**Promote erledigt (2026-12-01):** Commit `ca8c588` „promote v2“ (`image.tag: v2`, `canary.enabled: false`). Flux 18:50:52 `release config values changed` → Revision 10 → `READY True` ohne Test. Danach laeuft nur noch **ein** Pod `stable`/`v2` (`…b764c4d5-8stvr`), Canary-Deployment und Canary-Service sind geloescht, der normale Service hat eine Endpoint-IP. Damit ist prod auf v2.
+
+**Befund: „leere“ Revision 9 (18:01:24).** Zwischen Revert (Rev. 8) und Promote (Rev. 10) gab es ein Upgrade ohne Git-Aenderung an den HelmReleases. Der Doku-Commit `52f80b3` kam erst 2 s spaeter und war es nicht. Ursache laut Logs: Der kustomize-controller wendet `./deploy/stages` alle 5 min erneut an (`next run in 5m0s`). Nach dem Revert stand im HelmRelease-Objekt `canary.env: null` (Rev. 8, `helm get values --revision 8`), beim naechsten periodischen Server-Side-Apply wurde daraus `env: {}` wie in Git (Rev. 9). Der helm-controller meldet dann `release config values changed` und macht ein Upgrade, das am Manifest nichts aendert. Vermutlich ein Server-Side-Apply-Effekt beim Leeren einer Map (`{KEY: …}` → `{}`). Harmlos, zeigt aber: Revisionen zaehlen Werte-Aenderungen, nicht nur Git-Commits. Untersucht mit:
+
+```bash
+diff <(helm get values beer-tracker -n beer-tracker-prod --revision 8 -o json) \
+     <(helm get values beer-tracker -n beer-tracker-prod --revision 9 -o json)
+kubectl logs -n flux-system deploy/helm-controller --since=2h | grep beer-tracker-prod | grep -v in-sync
+kubectl logs -n flux-system deploy/kustomize-controller --since=2h | grep -E 'apply|Reconciliation'
 ```
 
 Hinweise zu `git revert`:
