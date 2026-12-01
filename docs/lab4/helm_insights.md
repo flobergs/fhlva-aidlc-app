@@ -26,6 +26,29 @@ Windows
 
 Deshalb braucht es `minikube image load`: Podman und containerd im Node haben **getrennte Image-Speicher**.
 
+### Namespaces
+
+`beer-tracker-staging` und `beer-tracker-prod` sind **Kubernetes-Namespaces**, also Objekte im Cluster. `kubectl` spricht sie nur mit `-n` an. Ein Namespace ist ein Namensraum fuer Objekte: In beiden darf es ein Deployment `beer-tracker-statistics-service` und ein Release `beer-tracker` geben. Weitere Namespaces sind `flux-system`, `ingress-nginx` und `kube-system`. Angelegt hat die beiden Stage-Namespaces `setup-gitops.sh` (`kubectl create namespace`), zusammen mit Secrets und PostgreSQL. Deshalb steht in den HelmReleases `namespace.create: false`. Namespaces trennen nur Namen und Rechte, nicht Netz oder Hardware: Beide Stages laufen auf demselben Node.
+
+### Agent, Controller, Reconcile-Schleife
+
+**Agent** = ein Programm, das dauerhaft im Hintergrund laeuft und selbststaendig fuer einen Zustand sorgt. In Kubernetes heisst das meist **Controller** und arbeitet in einer **Reconcile-Schleife**:
+
+```
+beobachten (Ist) ──▶ mit Soll vergleichen ──▶ Unterschied? ──▶ handeln ──┐
+      ▲                                                                   │
+      └───────────── bei Aenderung (watch) oder nach interval ────────────┘
+```
+
+| Agent / Controller | laeuft als | Soll kommt aus | handelt durch |
+|---|---|---|---|
+| **kubelet** | Prozess auf jedem Node | Pods, die diesem Node zugewiesen sind | Container ueber containerd starten/stoppen, Probes |
+| Deployment-/ReplicaSet-Controller | `kube-controller-manager` | `replicas`, Pod-Template | Pods anlegen/loeschen (Rolling Update) |
+| source-/kustomize-/helm-controller | Pods in `flux-system` | Git, HelmRelease | Fork holen, YAMLs anwenden, `helm upgrade/test/rollback` |
+| ingress-nginx-Controller | Pod in `ingress-nginx` | Ingress-Objekte | eigene nginx-Konfiguration neu laden |
+
+Das ist der Kern von Kubernetes und GitOps: Man **beschreibt einen Soll-Zustand**, statt Befehle zu geben, und Agenten gleichen dauerhaft an. Darum macht Flux eine manuelle `kubectl`-Aenderung wieder rueckgaengig, und darum startet ein geloeschter Pod sofort neu. Gegenbeispiel: `kubectl` und `helm` (CLI) sind **keine** Agenten. Sie fuehren einen Befehl aus und beenden sich.
+
 ## 2. Der Delivery-Pfad (GitOps)
 
 ```
@@ -276,6 +299,6 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | 5 | Umsehen, App ueber Ingress oeffnen | erledigt |
 | 6 | Release `statistics-service:v2` nach staging, Gate gruen (Revision 3) | erledigt (2026-11-28) |
 | 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50), prod Revision 3; normaler Service 2 Endpoints, Canary-Service 1 | erledigt (2026-11-30) |
-| 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` | offen |
+| 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` | in Arbeit (2026-12-01) |
 | 9 | `git revert`, dann Canary promoten oder abbrechen | offen |
 | 10 | eigene Uebung: „slow feature“ des eigenen Services | offen |
