@@ -13,7 +13,21 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statistics-service:v2`, beide HelmReleases `READY True`. Offen ist Schritt 10 (`docs/lab-4-slow-features.md`, eigenes SLO brechen). Nach einer Pause: minikube wieder starten wie in [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“ (kein `minikube delete`, kein Rebuild). Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insights.md), Konzepte: [`docs/lab4/helm_insights.md`](docs/lab4/helm_insights.md).
+Lab 4 Schritte 1–9 sind erledigt (2026-12-01): staging und prod laufen `statistics-service:v2`, beide HelmReleases `READY True`. Offen ist Schritt 10 (`docs/lab-4-slow-features.md`, eigenes SLO brechen). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
+
+- Herunterfahren: `minikube stop`, dann VS Code schliessen. Optional Podman Desktop beenden oder `wsl --shutdown`.
+- Fortsetzen: Podman Desktop starten, VS Code oeffnen, „Reopen in Container“ (nicht Rebuild), dann im Devcontainer:
+
+  ```bash
+  rm -rf /run/libpod /run/containers/storage /run/containers/networks   # veralteten Laufzeit-Zustand entfernen, harmlos
+  devcontainer-minikube-start --memory=6144
+  kubectl get nodes                     # Ready
+  kubectl get helmreleases -A           # nach 1–3 min beide READY True
+  ```
+
+  Pods starten neu (Java-Services ~1–2 min), Flux gleicht von selbst mit Git ab.
+
+Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insights.md), Konzepte: [`docs/lab4/helm_insights.md`](docs/lab4/helm_insights.md).
 
 ## Weiterer geplanter Arbeitspunkt: Claude Code
 
