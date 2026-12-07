@@ -31,14 +31,14 @@ Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insigh
 
 ## Offene Punkte Lab 4 (Stand 2026-12-01)
 
-**Hinweis an Claude:** Zu Beginn der naechsten Lab-4-Sitzung den Nutzer aktiv auf die noch offenen Punkte (A2, A3) hinweisen, **bevor** an Schritt 10 gearbeitet wird. A1 ist zeitkritisch: Schritt 10 laesst den Gate in staging und prod erneut laufen und loescht dabei die alten Gate-Pods samt Logs (`before-hook-creation`). Erledigte Punkte hier abhaken.
+**Hinweis an Claude:** Zu Beginn der naechsten Lab-4-Sitzung den Nutzer aktiv auf die noch offenen Punkte (A3) hinweisen, **bevor** an Schritt 10 gearbeitet wird. A1 ist zeitkritisch: Schritt 10 laesst den Gate in staging und prod erneut laufen und loescht dabei die alten Gate-Pods samt Logs (`before-hook-creation`). Erledigte Punkte hier abhaken.
 
 Rahmen: Jedes Teammitglied hat einen **eigenen Fork** mit eigenem Cluster. Pushes auf `flobergs/fhlva-aidlc-app` betreffen nur diesen Cluster, Abstimmung ueber Pushes ist nicht noetig. Gruppen-Service: `health-notification-service`, Flag `FEATURE_LIVE_WARNINGS` (Code schon im Fork, kein `git pull` noetig). Die Feature-Wirkung (~8 → ~31 ms auf `notifications_list`) liegt weit unter dem SLO p95 < 500 ms in `load/slo.json`: Der Gate bleibt gruen, Teil 10.4 (Gate verschaerfen) ist der Kern.
 
 ### A. Luecken Schritte 1–9
 
 - [x] **A1 Gate-Logs sichern** (erledigt 2026-12-07): `docs/lab4/gate-step6-staging-v2.log` und `docs/lab4/gate-step8-prod-v3.log`, verlinkt in `docs/lab4/exercise_insights.md` (Schritt 6 und 8). Baseline `notifications_list` p95 = 4,64 ms (staging, Schritt 6).
-- [ ] **A2 Rueckmeldung Schritte 1–4** an die Lehrveranstaltung (2 min), falls noch nicht erfolgt: `kubectl get helmreleases -A` mit `READY True` (steht in `docs/lab4/setup_insights.md`).
+- [x] **A2 Rueckmeldung Schritte 1–4** an die Lehrveranstaltung (erledigt, bestaetigt 2026-12-07).
 - [ ] **A3 Abgabeformat klaeren:** Fuer Lab 4 liegt kein `Lab_4-SRE3.pdf` in `docs/` (Lab 1–3 haben eines). Falls es eine Lab-4-Aufgabe in Moodle/PDF gibt, deren Vorgaben gegen `docs/lab4/` pruefen. Inhaltlich sind Schritte 1–9 durch `setup_*.md`, `exercise_insights.md` und `helm_insights.md` abgedeckt. Schritt 5 (Umsehen) ist nur als erledigt vermerkt.
 
 ### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`)

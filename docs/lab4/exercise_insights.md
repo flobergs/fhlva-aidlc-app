@@ -149,6 +149,23 @@ Hinweise zu `git revert`:
 - `--no-edit` uebernimmt die Standard-Nachricht `Revert "<alte Nachricht>"` ohne Editor.
 - `HEAD` = letzter Commit, `HEAD~1` = der davor. Die Commit-ID ist eindeutig, unabhaengig davon, was danach committet wurde.
 
+## Schritt 10: Eigenes SLO brechen (`health-notification-service`, `FEATURE_LIVE_WARNINGS`)
+
+Vorgabe: [`docs/lab-4-slow-features.md`](../lab-4-slow-features.md). Gruppe: notification-service. Flag `FEATURE_LIVE_WARNINGS` (`WarningController.java`): Jeder `GET /notifications/warnings` bewertet den Nutzer zuerst live (7 Aufrufe an beer-tracking-service plus DB-Schreibzugriffe), statt auf den Scheduler (alle 5 min) zu warten. Vorgabe-Messung: `notifications_list` 8 → 31 ms.
+
+### Baseline (Flag aus)
+
+Aus dem Gate-Lauf von Schritt 6 ([`gate-step6-staging-v2.log`](gate-step6-staging-v2.log), staging, 1 min Gate-Profil). `health-notification-service:latest` wurde am 2026-11-27 gebaut und enthaelt den Feature-Code (vom 2026-11-26) bereits, mit Flag aus. Die Werte sind also eine gueltige Baseline.
+
+| Schritt | Requests | p50 | p95 | p99 | max | Fehler | SLO (`load/slo.json`) |
+|---|---|---|---|---|---|---|---|
+| `notifications_list` | 121 | 3 ms | **4,64 ms** | 7,6 ms | 86,6 ms | 0 % | p95 < 500 ms, Fehler < 1 % |
+| `notifications_acknowledge` | **0** | – | – | – | – | – | p95 < 500 ms, Fehler < 0,5 % |
+
+Befund: `notifications_acknowledge` wird im Gate **nie** aufgerufen. `load/script.js` quittiert nur eine **aktive** Warnung. Warnungen entstehen ohne Flag erst durch den Scheduler (alle 5 min), ein 1-min-Gate mit frischen Testnutzern sieht also keine. Das SLO `successfull-acknowledge-rate` ist im Gate damit derzeit **nicht wirksam getestet**.
+
+Die zweite Baseline-Messung kommt aus dem Gate von 10.1 (`v4`, Flag aus).
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |
