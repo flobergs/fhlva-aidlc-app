@@ -278,7 +278,34 @@ Folgerungen:
 - Fuer die Nutzer heisst das: Wer auf dem Canary landet, bleibt (bei Keep-Alive) dort und sieht das Feature dauerhaft, nicht bei jedem zweiten Request.
 - Die Vorhersage „Canary langsamer“ ist bestaetigt; „von aussen 50:50-Mischung“ ist bei diesem Lastprofil **widerlegt**.
 
+Pod-Logs gesichert (vor dem Ersetzen des Canary in 10.4): [`pod-step10-3-prod-canary.log`](pod-step10-3-prod-canary.log) (115 × `Created … warning` zwischen 15:04 und 15:07 UTC) und [`pod-step10-3-prod-stable.log`](pod-step10-3-prod-stable.log) (ab 15:00 UTC). Auch der stabile Pod hat in diesem Zeitraum 20 `Created … warning`, die stammen aber alle aus **einem** Scheduler-Lauf (zwischen `Consumption evaluation scheduler started` und `completed`), nicht aus Requests.
 
+
+
+
+### 10.4 Gate verschaerfen (2026-12-07)
+
+Warum der Gate gruen blieb: **Das SLO war zu locker** (p95 < 500 ms, Feature-Wirkung ca. 40–50 ms). Das Skript misst `notifications_list` direkt, und die Testdaten reichen, um das Feature auszuloesen; die anderen beiden Gruende aus der Vorgabe treffen nicht zu.
+
+Schwelle: **p95 < 20 ms** fuer `notifications_list`. Begruendung aus den Messungen: Flag aus p95 4,6 / 9,1 / 11,9 / 7,6 ms (hoechstens ca. 12 ms), Flag an 50,8 ms (staging) / 39,3 ms (prod-Canary). 20 ms liegt ca. 1,7-fach ueber dem schlechtesten Wert ohne Flag (kein Fehlalarm) und bei ca. der Haelfte des besten Werts mit Flag (sicher gerissen).
+
+| Commit | Aenderung | Ergebnis |
+|---|---|---|
+| `a65debd` (A) | `load/slo.json`: `notifications_list.p95` 500 → 20, Begruendung im `_comment` | Flux uebernimmt um 15:36 UTC die ConfigMap `k6-scripts` in prod **und** staging. **Kein Gate-Lauf**: prod bleibt Revision 11, der langsame Canary laeuft weiter, obwohl er das neue SLO verletzt. Staging hat das Flag noch an, jedes kuenftige staging-Release wuerde am neuen SLO scheitern. |
+| `85c29ce` (B) | prod `canary.env.FEATURE_LIVE_WARNINGS: "false"`, dazu die Pod-Logs aus 10.3 | Kontrolllauf: Revision 12, Canary `…777fb8b5b4-wthtz` (Log: `Feature LIVE_WARNINGS off`), Gate 15:57:01 UTC `Succeeded` |
+
+A und B als getrennte Commits: ConfigMap und HelmRelease gleichen zwei verschiedene Flux-Kustomizations ab (`k6-scripts-prod` bzw. `beer-tracker-stages`). In einem Commit koennte der Gate noch mit dem alten SLO laufen.
+
+Kontroll-Gate (B), Log: [`gate-step10-4-prod-canary-flag-off.log`](gate-step10-4-prod-canary-flag-off.log).
+
+| Lauf | Schritt | Requests | p50 | p95 | p99 | max | Schwelle |
+|---|---|---|---|---|---|---|---|
+| 10.4 B prod-Canary, Flag aus | `notifications_list` | 120 | 5,66 ms | **7,28 ms** | 8,32 ms | 10,31 ms | ✓ `p(95)<20` |
+| 10.4 B prod-Canary, Flag aus | `notifications_acknowledge` | 0 | – | – | – | – | ✓ (keine Requests) |
+
+Gesamt 0 von 654 fehlgeschlagen, Checks 629/629. Befund: **Die Schwelle loest keinen Fehlalarm aus**, ohne Flag liegt p95 mit 7,3 ms deutlich unter 20 ms. `notifications_acknowledge` faellt ohne Flag wieder auf 0 Requests.
+
+C (Flag wieder `"true"`): _folgt._
 
 ## Logs und Status spaeter nachsehen
 
