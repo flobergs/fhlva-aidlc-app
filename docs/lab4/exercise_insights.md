@@ -358,7 +358,26 @@ SLO-Commit **einzeln** gepusht: `45a1900` (nur `load/slo.json`). Um 16:44 UTC ze
 
 Plan: staging `image.tag: v5` (Flag an), Gate gegen 25 ms; bei gruen prod `canary.tag: v5` (loest `Stalled` auf).
 
-Ergebnis staging: _folgt._
+Ergebnis staging: Commit `5bf41fa` (Code + staging `v5`), Flux-Abgleich 16:48 UTC. **Gate zweimal rot gegen 25 ms**, Rollback, `Stalled=True RetriesExceeded`; staging laeuft wieder `v4x` mit Flag (Revision 11 = Rollback auf 9). Kein Request fehlgeschlagen.
+
+| Lauf | Rev. | `notifications_list` Requests | p50 | p95 | p99 | max | Abbruch nach |
+|---|---|---|---|---|---|---|---|
+| 10.2 `v4x` 7 Aufrufe (staging) | 7 | 121 | 21,66 ms | 50,76 ms | 60,81 ms | 72,31 ms | – (Schwelle 500) |
+| 10.4 `v4x` 7 Aufrufe Run 1/2 (prod) | 13/15 | 16/14 | 23,4 / 23,8 ms | 34,96 / 29,74 ms | – | 35,8 / 34,5 ms | ca. 8 / 7 s |
+| **10.5 `v5` 2 Aufrufe Run 1** | 8 | 17 | **16,66 ms** | **26,53 ms** ✗ | 51,37 ms | 57,58 ms | ca. 8 s |
+| **10.5 `v5` 2 Aufrufe Run 2** | 10 | 46 | **16,79 ms** | **39,35 ms** ✗ | 51,08 ms | 51,19 ms | ca. 22 s |
+| Flag aus (10.1b, `v4x`) | – | 121 | 5,58 ms | 7,61 ms | 9,31 ms | 10,64 ms | – |
+
+Logs: [`gate-step10-5-staging-v5-run1.log`](gate-step10-5-staging-v5-run1.log), [`gate-step10-5-staging-v5-run2.log`](gate-step10-5-staging-v5-run2.log), Zustand: [`helmrelease-step10-5-staging-stalled.txt`](helmrelease-step10-5-staging-stalled.txt).
+
+Befund:
+
+- **Vorhersage nicht erfuellt.** Die Optimierung wirkt, aber zu wenig: p50 sinkt von ca. 22–29 ms auf ca. 17 ms (ca. −30 %), der Tail (p95/p99) bleibt bei 26–51 ms.
+- Rechnung: Feature-Aufschlag auf p50 mit 7 Aufrufen ca. 16–23 ms, mit 2 Aufrufen ca. 11 ms. 5 Aufrufe weniger sparen also nur ca. 5–12 ms, **ca. 1–2 ms je Tracking-Aufruf**. Es bleiben ca. 7–9 ms, die nicht an der Zahl der Aufrufe haengen: die Schreibzugriffe im Lese-Pfad (`existsBy…` je Warnungstyp, `save` einer neuen Warnung) und die beiden verbleibenden Aufrufe.
+- Im Gate wird pro Iteration eine Warnung quittiert; der naechste Abruf legt deshalb **jedes Mal eine neue Warnung an** (DB-Insert, vgl. 115 × `Created … warning` in 10.3). Der Gate misst also den teuersten Pfad.
+- Run 1 brach nach 17 Requests ab (frischer Pod), Run 2 hielt 22 s und riss dann am Tail. Der kalte Start ist nicht die alleinige Ursache.
+- Staging ist jetzt `Stalled`: Git sagt `v5`, der Cluster laeuft `v4x`. prod ist unveraendert `Stalled` aus 10.4 (Canary `v4x` ohne Flag).
+
 
 ## Logs und Status spaeter nachsehen
 

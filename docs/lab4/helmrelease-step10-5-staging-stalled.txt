@@ -1,0 +1,22 @@
+# 2026-12-07T16:51:32Z kubectl get helmrelease -n beer-tracker-staging
+NAME           AGE   READY   STATUS
+beer-tracker   10d   False   Helm rollback to previous release beer-tracker-staging/beer-tracker.v9 with chart beer-tracker@0.2.2+1 succeeded
+
+# conditions
+Stalled=True RetriesExceeded: Failed to upgrade after 2 attempt(s)
+Ready=False RollbackSucceeded: Helm rollback to previous release beer-tracker-staging/beer-tracker.v9 with chart beer-tracker@0.2.2+1 succeeded
+Released=True UpgradeSucceeded: Helm upgrade succeeded for release beer-tracker-staging/beer-tracker.v10 with chart beer-tracker@0.2.2+1
+Remediated=True RollbackSucceeded: Helm rollback to previous release beer-tracker-staging/beer-tracker.v9 with chart beer-tracker@0.2.2+1 succeeded
+TestSuccess=False TestFailed: Helm test failed for release beer-tracker-staging/beer-tracker.v10 with chart beer-tracker@0.2.2+1: failed early due to stalled resources: [Pod/beer-tracker-staging/beer-tracker-k6-gate status: 'Failed']
+
+# helm history
+REVISION	UPDATED                 	STATUS    	CHART               	APP VERSION	DESCRIPTION     
+7       	Mon Dec  7 14:34:07 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+8       	Mon Dec  7 16:48:26 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+9       	Mon Dec  7 16:49:06 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Rollback to 7   
+10      	Mon Dec  7 16:49:43 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+11      	Mon Dec  7 16:50:44 2026	deployed  	beer-tracker-0.2.2+1	1.0.0      	Rollback to 9   
+
+# pods
+NAME                                                       IMAGE                                            START
+beer-tracker-health-notification-service-6c979cb76-7rqgn   health-notification-service:v4x                  2026-12-07T16:50:45Z

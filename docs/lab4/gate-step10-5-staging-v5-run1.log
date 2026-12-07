@@ -1,0 +1,111 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/script.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 20 max VUs, 1m30s max duration (incl. graceful stop):
+              * gate: 2.00 iterations/s for 1m0s (maxVUs: 5-20, exec: visit, gracefulStop: 30s)
+
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+running (0m04.0s), 00/05 VUs, 1 complete and 0 interrupted iterations
+gate   [   0% ] 00/05 VUs  0m00.2s/1m0s  2.00 iters/s
+
+running (0m05.0s), 00/05 VUs, 3 complete and 0 interrupted iterations
+gate   [   2% ] 00/05 VUs  0m01.2s/1m0s  2.00 iters/s
+
+running (0m06.0s), 00/05 VUs, 5 complete and 0 interrupted iterations
+gate   [   4% ] 00/05 VUs  0m02.2s/1m0s  2.00 iters/s
+
+running (0m07.0s), 00/05 VUs, 7 complete and 0 interrupted iterations
+gate   [   5% ] 00/05 VUs  0m03.2s/1m0s  2.00 iters/s
+
+running (0m08.0s), 00/05 VUs, 9 complete and 0 interrupted iterations
+gate   [   7% ] 00/05 VUs  0m04.2s/1m0s  2.00 iters/s
+
+running (0m09.0s), 00/05 VUs, 11 complete and 0 interrupted iterations
+gate   [   9% ] 00/05 VUs  0m05.2s/1m0s  2.00 iters/s
+
+running (0m10.0s), 00/05 VUs, 13 complete and 0 interrupted iterations
+gate   [  10% ] 00/05 VUs  0m06.2s/1m0s  2.00 iters/s
+
+running (0m11.0s), 00/05 VUs, 15 complete and 0 interrupted iterations
+gate   [  12% ] 00/05 VUs  0m07.2s/1m0s  2.00 iters/s
+
+running (0m12.0s), 00/05 VUs, 17 complete and 0 interrupted iterations
+gate   [  14% ] 00/05 VUs  0m08.2s/1m0s  2.00 iters/s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:notifications_acknowledge}
+    ✓ 'p(95)<500' p(95)=23.82ms
+
+    http_req_duration{name:notifications_list}
+    ✗ 'p(95)<25' p(95)=26.53ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+      {name:notifications_acknowledge}
+      ✓ 'rate<0.005' rate=0.00%
+
+      {name:notifications_list}
+      ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 107     8.916957/s
+    checks_succeeded...: 100.00% 107 out of 107
+    checks_failed......: 0.00%   0 out of 107
+
+    ✓ statistics_me 2xx
+    ✓ statistics_trend 2xx
+    ✓ tracking_list 2xx
+    ✓ statistics_global 2xx
+    ✓ notifications_list 2xx
+    ✓ notifications_acknowledge 2xx
+    ✓ tracking_create 2xx
+
+    HTTP
+    http_req_duration......................: avg=34.34ms p(50)=3.92ms  p(95)=155.49ms p(99)=515.46ms max=555.03ms
+      { expected_response:true }...........: avg=34.34ms p(50)=3.92ms  p(95)=155.49ms p(99)=515.46ms max=555.03ms
+      { name:notifications_acknowledge }...: avg=9.68ms  p(50)=7.41ms  p(95)=23.82ms  p(99)=27.32ms  max=28.2ms  
+      { name:notifications_list }..........: avg=18.73ms p(50)=16.66ms p(95)=26.53ms  p(99)=51.37ms  max=57.58ms 
+    http_req_failed........................: 0.00%  0 out of 132
+      { name:notifications_acknowledge }...: 0.00%  0 out of 17
+      { name:notifications_list }..........: 0.00%  0 out of 17
+    http_reqs..............................: 132    11.000359/s
+
+    EXECUTION
+    iteration_duration.....................: avg=45.07ms p(50)=37.66ms p(95)=75.62ms  p(99)=81.04ms  max=82.39ms 
+    iterations.............................: 17     1.416713/s
+    vus....................................: 0      min=0        max=0
+    vus_max................................: 5      min=5        max=5
+
+    NETWORK
+    data_received..........................: 103 kB 8.6 kB/s
+    data_sent..............................: 105 kB 8.8 kB/s
+
+
+
+
+running (0m12.0s), 00/05 VUs, 17 complete and 0 interrupted iterations
+gate ✗ [  14% ] 00/05 VUs  0m08.2s/1m0s  2.00 iters/s
+time="2026-12-07T16:49:04Z" level=error msg="thresholds on metrics 'http_req_duration{name:notifications_list}' were crossed; at least one has abortOnFail enabled, stopping test prematurely"
