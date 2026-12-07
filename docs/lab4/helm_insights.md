@@ -200,6 +200,42 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 
 **Feinere Canaries** (z. B. 5 %, automatisch steigend) brauchen gewichtetes Routing: ein Service-Mesh (Istio, Linkerd) oder Ingress-Gewichtung (z. B. ingress-nginx `canary-weight`). Der GitOps-Weg mit Flux und Helm bleibt dabei. Dazu kommt ein Progressive-Delivery-Controller, der Gewichte schrittweise erhoeht, Metriken auswertet und selbst zurueckrollt: **Flagger** (aus dem Flux-Projekt) oder **Argo Rollouts**. In Git steht dann nur noch die neue Version; den Ablauf steuert der Controller.
 
+**Verteilung pro Verbindung, nicht pro Request** (gemessen in 10.3): kube-proxy waehlt den Pod beim Aufbau einer TCP-Verbindung. Ein Client mit Keep-Alive (k6 mit 1 VU, ein Browser, ein Service mit Connection-Pool) bleibt fuer alle Requests auf demselben Pod. Das 1 : 1-Verhaeltnis gilt also nur bei vielen Verbindungen.
+
+### Feature-Flags: „Ship the code, not the feature“
+
+Ein Feature-Flag ist eine Konfiguration (hier eine Umgebungsvariable), die zur Laufzeit entscheidet, ob ein Codepfad aktiv ist. Damit lassen sich zwei Dinge trennen, die sonst gemeinsam passieren:
+
+| | **Deploy** (Code ausliefern) | **Release** (Feature einschalten) |
+|---|---|---|
+| Was passiert | neues Image laeuft in prod | Nutzer sehen das neue Verhalten |
+| Wie (Lab 4) | `image.tag: v5` | `env: FEATURE_LIVE_WARNINGS: "true"` |
+| Rueckweg | Rollback auf das alte Image (neuer Pod, Gate) | Flag auf `"false"` oder entfernen; kein neues Image |
+| Entscheidet | Technik: laeuft der Code stabil? | Produkt/Team: ist das Feature gut und schnell genug? |
+
+„Ship the code, not the feature“: den neuen Code ausliefern, das neue Verhalten aber ausgeschaltet lassen. Im Lab (10.5): `v5` (Optimierung 7 → 2 Aufrufe) war mit Flag noch zu langsam fuer das SLO. Statt `v5` zurueckzuhalten, lief es mit Flag aus nach staging und prod (Gate gruen, p95 ca. 8 ms, weil der Feature-Pfad schlaeft). In 10.6 kam danach nur noch `v6` mit Flag an dazu.
+
+Wie das Flag im Code und Chart wirkt:
+
+- Code: `@Value("${FEATURE_LIVE_WARNINGS:false}") boolean liveWarnings` (Standard aus), im Controller `if (liveWarnings) evaluator.evaluateUserLive(userId);`. Beim Start loggt der Pod `Feature LIVE_WARNINGS ON/off`; so laesst sich der Zustand pruefen.
+- Chart: `env` (alle Pods) bzw. `canary.env` (nur Canary, ueber `env` gemergt). Damit kann das Feature auch nur fuer den Canary-Anteil an sein.
+- Eine `env`-Aenderung aendert das Pod-Template: neuer Pod, neue Helm-Revision, neuer Gate-Lauf. Das Flag wird also genauso durch den Gate geprueft wie ein neues Image.
+
+Vorteile:
+
+- Der Code laeuft frueh unter echter Last und Konfiguration in prod, auch wenn der neue Pfad noch aus ist.
+- Kleine Schritte: Spaeter muss nur noch das Flag (oder eine kleine Korrektur) kommen.
+- Kein langlebiger Feature-Branch: Der Code liegt auf `main` und wird mit ausgeliefert (Trunk-Based Development).
+- Abschalten ohne Build und ohne Image-Rollback, falls das Feature in prod Probleme macht.
+
+Kosten:
+
+- Zwei Codepfade (`if (flag) … else …`), die beide getestet werden muessen.
+- Alte Flags sind technische Schuld: Ist ein Feature fertig und dauerhaft an, gehoert das Flag wieder aus dem Code.
+- Flags in Umgebungsvariablen brauchen einen Pod-Neustart. Feature-Flag-Dienste (z. B. LaunchDarkly, Unleash, OpenFeature-Anbieter) schalten zur Laufzeit und pro Nutzergruppe, sind aber ein zusaetzliches System.
+
+Die anderen Optionen aus der Vorgabe zu Schritt 10.5 zum Vergleich: SLO aendern (Feature ist die Latenz wert), schneller machen (neuer Build), nur im Canary lassen (Teil der Nutzer, waehrend man entscheidet).
+
 ### YAML-Detail: `""`, `v2`, `"latest"`
 
 - `tag: ""` ist ein **leerer String**: „kein Tag gesetzt“. Mit `enabled: true` scheitert das Rendern am `required`.
