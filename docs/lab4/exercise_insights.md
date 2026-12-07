@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | `e50806d` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Baseline `notifications_list` p95 4,6–9,1 ms | staging 4 (2026-12-07) |
+| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`) | staging 4–6 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -181,6 +181,36 @@ Befund: **Gleicher Code, aber p95 doppelt so hoch.** Wahrscheinliche Ursache: De
 - Die Baseline ist eine **Spanne von ca. 5–9 ms**, kein fester Wert. Einzelne Gate-Laeufe (1 min, 121 Requests) streuen.
 - Eine verschaerfte p95-Schwelle in 10.4 muss deutlich ueber dieser Streuung liegen, sonst wird der Gate auch ohne Feature rot (Fehlalarm). Sie muss zugleich unter dem Wert mit Flag liegen. Den Wert mit Flag misst 10.2.
 - Ein Gate direkt nach dem Pod-Start misst immer einen „kalten“ Service. Das betrifft auch die Messung mit Flag.
+
+### 10.1b Cold-Start-Fix im k6-Skript (2026-12-07)
+
+Ziel: Die Streuung der Baseline verkleinern, damit die Schwelle in 10.4 enger gesetzt werden kann.
+
+| Commit | Aenderung |
+|---|---|
+| `ac7cd13` | `load/script.js`, `setup()`: pro Testnutzer ein zusaetzlicher Aufruf `GET /notifications/warnings` (Tag `setup_notifications_list`), neben dem schon vorhandenen Aufwaerm-Aufruf fuer `/statistics/me` |
+| `a67772f` | staging `health-notification-service.image.tag: v5` (gleicher Code, neuer Tag erzwingt neuen Pod und neuen Gate-Lauf), staging-Revision 5 |
+| `d53b13b` | Gate-Log [`gate-step10-1-staging-v5.log`](gate-step10-1-staging-v5.log) |
+| `fc56838` | Gleiches Skript mit Fix wie bei `v5`, nur der Tag heisst jetzt `v4x`: In der Aufgabe sind `v4` (Feature-Release) und `v5` (Option „Make it faster“ in 10.5) schon belegt, staging-Revision 6, Pod `…7f4b674758-r529x` Start 13:47:39 UTC, Gate 13:49:44 UTC `Succeeded` |
+
+Wie das Skript in den Cluster kommt: `deploy/stages/*/load-scripts.yaml` legt `load/` per Kustomize als ConfigMap in staging **und** prod ab, der Gate-Pod mountet sie unter `/load`. Die Skript-Aenderung gilt also nach dem naechsten Flux-Abgleich in beiden Stages, loest aber selbst keinen Gate-Lauf aus (erst eine HelmRelease-Aenderung, hier der neue Tag).
+
+Die `setup()`-Requests tragen einen eigenen Tag und zaehlen nicht fuer die `notifications_list`-Schwellen; die gemessenen 121 Requests bleiben vergleichbar.
+
+Gate-Log gesichert: [`gate-step10-1-staging-v4x.log`](gate-step10-1-staging-v4x.log).
+
+| Lauf | `notifications_list` Requests | p50 | p95 | p99 | max | Fehler gesamt | `notifications_acknowledge` |
+|---|---|---|---|---|---|---|---|
+| Schritt 6 (`latest`, ohne Fix) | 121 | 3 ms | 4,64 ms | 7,6 ms | 86,6 ms | 0 % (0/659) | 0 Requests |
+| 10.1 (`v4`, ohne Fix) | 121 | 6,21 ms | 9,13 ms | 14,19 ms | 237,7 ms | 0 % (0/663) | 0 Requests |
+| 10.1b (`v5`, mit Fix) | 121 | 6,71 ms | 11,92 ms | 19,98 ms | 24,93 ms | 0 % | 0 Requests |
+| 10.1b (`v4x`, mit Fix) | 121 | 5,58 ms | **7,61 ms** | 9,31 ms | **10,64 ms** | 0 % (0/662) | 0 Requests |
+
+Befund:
+
+- Der Fix wirkt auf die **Ausreisser**: `max` faellt von 238 ms auf 25 bzw. 11 ms, `p99` von 14–20 auf 9 ms. Der erste `warnings`-Aufruf pro Nutzer bzw. nach Pod-Start ist teuer und liegt jetzt in `setup()`, nicht mehr in der Messung.
+- `p95` streut weiterhin zwischen Laeufen (`v5` 11,9 ms vs. `v4x` 7,6 ms bei gleichem Code). Arbeitswert fuer die Baseline: **ca. 5–12 ms**, `v4x` = 7,6 ms als Referenz fuer 10.2.
+- Folge fuer 10.2: Mit Flag ruft auch der `setup()`-Aufruf die Live-Bewertung auf. Er kann also schon vor der Messung Warnungen erzeugen. Das kann `notifications_acknowledge` erstmals Requests bescheren und macht die Werte nicht 1:1 mit der Vorgabe (8 → 31 ms, ohne Fix) vergleichbar.
 
 ## Logs und Status spaeter nachsehen
 
