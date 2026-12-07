@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen; 10.3 (`7fb6ebf`): prod Canary mit Flag, Gate (nur Canary) p95 39,3 ms, gruen; 10.4 (`a65debd`, `85c29ce`, `984e1a8`): SLO p95 20 ms, Kontrolllauf gruen, Flag an → 2× ✗, `Stalled` | staging 4–7, prod 11–16 (2026-12-07) |
+| 10 Eigenes SLO brechen | 10.1 `e50806d`…`fc56838`, 10.2 `870009a`, 10.3 `7fb6ebf`, 10.4 `a65debd` `85c29ce` `984e1a8`, 10.5 `45a1900` `5bf41fa` `e02a943` `6c2a4b5` | staging, prod | Baseline p95 ca. 8 ms; Flag an 39–51 ms, Gate (500 ms) gruen; SLO 20 ms → Flag an 2× rot, `Stalled`; `v5` (2 statt 7 Aufrufe) + SLO 25 ms noch rot; **Ship the code, not the feature**: `v5` Flag aus, beide gruen | staging 12, prod 17 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -389,7 +389,27 @@ Ergebnis staging: Commit `e02a943`, staging-Revision 12, Pod `…96c5ddddf-zjk2f
 
 prod-Promote: `image.tag: v5`, `canary.enabled: false` (`canary.tag: v5`, `env: {}`), Gate bleibt an (`test.enable: true`), damit auch der Promote geprueft wird.
 
-Ergebnis prod: _folgt._
+Ergebnis prod: Commit `6c2a4b5`, Flux-Abgleich 17:00 UTC, `Stalled` aus 10.4 aufgeloest. prod-Revision 17, Canary entfernt, stabiler Pod `…544b94d674-qz7ls` (`v5`, `Feature LIVE_WARNINGS off`), Gate 17:01:03 UTC `Succeeded` gegen den Haupt-Service (`NOTIFICATIONS_URL=…health-notification-service:8083`), HelmRelease `READY True`. `notifications_list` p50 6,04 ms, p95 **8,77 ms** ✓ `p(95)<25`, p99 12,17 ms, max 15,89 ms; 0 von 665 fehlgeschlagen. Log: [`gate-step10-5-prod-v5-promote-run1.log`](gate-step10-5-prod-v5-promote-run1.log).
+
+### Zusammenfassung Schritt 10
+
+Endzustand (2026-12-07 17:02 UTC): staging Revision 12 und prod Revision 17, beide `health-notification-service:v5` mit `FEATURE_LIVE_WARNINGS` aus, beide `READY True`. SLO `notifications_list` p95 < 25 ms (vorher 500 ms).
+
+| Teil | Ergebnis |
+|---|---|
+| 10.1 Baseline | Flag aus: p95 4,6–11,9 ms je Gate-Lauf. Ausreisser durch Kaltstart; Aufwaerm-Request in `setup()` (`load/script.js`) kappt sie (max 238 → 11 ms) |
+| 10.2 Flag an (staging) | p95 50,8 ms (ca. 6,7-fach), Gate trotzdem gruen (SLO 500 ms). `notifications_acknowledge` wird erst mit Flag ueberhaupt getestet |
+| 10.3 Canary (prod) | Gate testet nur den Canary: p95 39,3 ms, gruen. k6-Job mit 1 VU landete zu 100 % auf dem Canary: kube-proxy verteilt pro TCP-Verbindung, nicht pro Request |
+| 10.4 Gate verschaerfen | SLO 500 → 20 ms (eigener Commit, loest keinen Gate aus). Kontrolllauf Flag aus gruen (7,3 ms); Flag an 2× rot (35 / 30 ms) → Rollback → `Stalled`, Nutzer geschuetzt |
+| 10.5 Entscheidung | Runde 1 „Make it faster“: 7 → 2 Tracking-Aufrufe (`v5`) plus SLO 20 → 25 ms; trotzdem 2× rot (p95 26,5 / 39,4 ms, p50 nur 23 → 17 ms). Runde 2 „Ship the code, not the feature“: `v5` mit Flag aus, staging und prod gruen |
+
+Erkenntnisse:
+
+- Ein SLO schuetzt nur, wenn die Schwelle zum Verhalten passt: Mit 500 ms ging ein 7-fach langsamerer Endpunkt unbemerkt durch.
+- Eine SLO-Aenderung allein startet keinen Gate; erst ein Release prueft gegen sie. Das laufende System kann das SLO also unbemerkt verletzen.
+- Der Median verdeckt viel; der Gate entscheidet am p95, und bei 14–46 Requests pro Lauf reichen wenige Ausreisser.
+- Die Zahl der Netzwerkaufrufe war nicht der Hauptkostenblock (ca. 1–2 ms je Aufruf); teuer sind die Schreibzugriffe im Lese-Pfad. Eine Optimierung sollte vorher gemessen statt geschaetzt werden.
+- Feature-Flags trennen Deploy und Release: Der Code (`v5`) ist ausgeliefert, das Feature bleibt aus, bis es schnell genug ist, ohne neues Image.
 
 ## Logs und Status spaeter nachsehen
 
