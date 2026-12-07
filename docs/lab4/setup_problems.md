@@ -95,6 +95,16 @@ Hinweise:
 - Rueckgaengig machen: `podman network update minikube --dns-drop 1.1.1.1 --dns-drop 8.8.8.8`
 - In Netzen, die oeffentliche DNS-Server sperren (z.B. ggf. FH-Netz), funktioniert dieser Fix nicht.
 - **Alternative auf Windows-Seite:** In `%UserProfile%\.wslconfig` unter `[wsl2]` `dnsTunneling=false` setzen und `wsl --shutdown` ausfuehren. Das behebt die Ursache fuer WSL insgesamt (auch die langsame Aufloesung im Devcontainer), muss aber von jeder Person lokal gemacht werden.
+- **Umgesetzt (bestaetigt 2026-12-07):** `%UserProfile%\.wslconfig` enthaelt `[wsl2]` mit `networkingMode=mirrored` und `dnsTunneling=false`. Seitdem zeigt `/etc/resolv.conf` im Devcontainer den Router (z. B. `192.168.178.1`) statt `10.255.255.254`. Der Podman-Netz-Fix bleibt aktiv, ist damit aber vermutlich nur noch Absicherung; nach einem `minikube delete` vor dem Weglassen mit dem `dnstest`-Pod pruefen. Hintergrund: Bei `networkingMode=mirrored` teilt WSL die Netzwerkschnittstellen von Windows; mit `dnsTunneling=false` uebernimmt WSL dann die DNS-Server von Windows (hier den Router) direkt, statt Anfragen ueber den WSL-internen Proxy zu tunneln.
+- **Test 2026-12-07: Der Windows-Fix reicht allein.** Podman-Fix kurz entfernt (`--dns-drop`, Netz zeigte `[]`), dann aus einem Wegwerf-Container im Netz `minikube` (gleicher Weg ueber aardvark-dns `192.168.49.1` wie der minikube-Node) je 3x A und AAAA fuer `github.com`, `registry-1.docker.io`, `ghcr.io` abgefragt: **18/18 ok in 0,53 s gesamt** (mit Fix: 0,57 s). Im Devcontainer `getent ahosts github.com` 4–24 ms (frueher 5–11 s). Danach Podman-Fix wieder gesetzt (`[1.1.1.1 8.8.8.8]`). Testbefehl:
+
+  ```bash
+  podman run --rm --network minikube docker.io/library/busybox:1.36 sh -c \
+    'for h in github.com registry-1.docker.io ghcr.io; do for t in A AAAA; do
+       timeout 6 nslookup -type=$t $h >/dev/null 2>&1 && echo "$h $t ok" || echo "$h $t FAIL"; done; done'
+  ```
+
+  Folgerung: Nach einem `minikube delete` ist der Podman-Fix nicht mehr noetig, solange `dnsTunneling=false` gesetzt ist. Vorteil des Windows-Fixes: Er nutzt die DNS-Server von Windows (Router bzw. Netz-DNS) und funktioniert damit auch in Netzen, die oeffentliche DNS-Server wie `1.1.1.1` sperren; der Podman-Fix tut das nicht. Nicht getestet: die Kette ueber CoreDNS im laufenden Cluster (minikube war gestoppt); sie endet aber am selben aardvark-dns.
 
 ### Zusammenfassung
 

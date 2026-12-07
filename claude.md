@@ -9,7 +9,13 @@ Ursache des SSH-Timeouts beim Start war `firewall_driver = "none"`: Netavark hat
 Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 1. `minikube delete` (der alte Node verweist sonst auf das verlorene Podman-Netz `minikube`), dann `devcontainer-minikube-start`.
-2. DNS-Fix erneut anwenden: `podman network update minikube --dns-add 1.1.1.1 --dns-add 8.8.8.8` (Abschnitt 2).
+2. DNS-Fix erneut anwenden: `podman network update minikube --dns-add 1.1.1.1 --dns-add 8.8.8.8` (Abschnitt 2). Seit `dnsTunneling=false` in `.wslconfig` nicht mehr noetig (getestet 2026-12-07), schadet aber nicht (siehe „Pause-Stand“).
+
+## Pause-Stand (2026-12-07, ca. 17:45 UTC)
+
+Gestoppt mit `minikube stop` nach Abschluss von Schritt 10 inkl. 10.6. Vor der Pause geprueft: Repo sauber und gepusht (`main...origin/main`), beide HelmReleases `READY True` (staging Rev. 13, prod Rev. 21), kein k6-Job aktiv. Images im Node: `health-notification-service` `latest`/`v4`/`v4x` (alter Code), `v5`, `v6`. Beim Fortsetzen entsteht kein neuer Release, also auch kein Gate-Lauf. Naechster Punkt: A3 (Abgabeformat klaeren).
+
+DNS (Stand 2026-12-07): **Beide Fixes sind aktiv.** (1) Windows: `%UserProfile%\.wslconfig` enthaelt unter `[wsl2]` `networkingMode=mirrored` und `dnsTunneling=false` (vom Nutzer gesetzt, bestaetigt 2026-12-07). Folge: `/etc/resolv.conf` im Devcontainer zeigt den Router (`192.168.178.1`) statt des WSL-DNS-Proxys `10.255.255.254`; die Ursache (Proxy beantwortet AAAA nicht) ist damit fuer ganz WSL behoben. (2) Podman-Netz `minikube`: `[1.1.1.1 8.8.8.8]`. **Getestet 2026-12-07: (1) reicht allein** (ohne (2) 18/18 DNS-Abfragen A+AAAA ok in 0,5 s; Details `setup_problems.md`, Abschnitt 2). (2) bleibt als Absicherung gesetzt, ist nach einem `minikube delete` aber nicht mehr noetig. Teammitglieder brauchen (1) auf ihrem eigenen Rechner.
 
 ## Naechster Schritt
 
