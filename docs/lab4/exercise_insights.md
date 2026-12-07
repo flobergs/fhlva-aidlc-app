@@ -30,6 +30,8 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 - Die anderen Services laufen weiter, weil ihr gerendertes Deployment gleich bleibt. Kubernetes tauscht nur Pods aus, deren Pod-Template sich geaendert hat.
 - Der Gate prueft die SLOs aus `load/slo.json` (Lab 3, `health-notification-service`): `notifications_list` und `notifications_acknowledge` mit p95 < 500 ms und Fehlerquote, plus eine Gesamt-Fehlerquote < 1 % ueber **alle** Requests (auch an andere Services, z. B. statistics).
 
+**Gate-Log gesichert:** [`gate-step6-staging-v2.log`](gate-step6-staging-v2.log) (Lauf `helm-test-beer-tracker-r3`, Pod vom 2026-11-29 13:16 UTC, gesichert 2026-12-07). Kernzahlen: alle Schwellen ✓, `http_req_failed` 0,00 % (0 von 659), `notifications_list` p95 = **4,64 ms** (121 Requests). Das ist zugleich die **Baseline** fuer Schritt 10: `health-notification-service` laeuft dort noch unveraendert auf `latest`.
+
 ## Schritt 7: Canary in prod
 
 **Was man tut:** In `deploy/stages/prod/helmrelease.yaml` unter `statistics-service` `canary: {enabled: true, tag: v2, replicas: 1, env: {}}`, committen und pushen. Gate in prod bleibt aus.
@@ -80,7 +82,7 @@ Vorher `./scripts/build-images.sh v3 statistics-service`. Wieder dieselbe Image-
 
 Gesamt ab Push ca. **2,5 Minuten**. Pro Durchlauf: Upgrade → Pod Ready (~25 s) → Gate (~15 s) → Rollback.
 
-**Gate-Log** (`kubectl logs -n beer-tracker-prod beer-tracker-k6-gate`, zweiter Lauf):
+**Gate-Log** (`kubectl logs -n beer-tracker-prod beer-tracker-k6-gate`, zweiter Lauf; vollstaendig gesichert in [`gate-step8-prod-v3.log`](gate-step8-prod-v3.log), 2026-12-07):
 
 ```
 level=warning msg="Request Failed" error="Get \"http://beer-tracker-statistics-service-canary:8084/statistics/me\": request timeout"

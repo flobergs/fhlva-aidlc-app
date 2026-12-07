@@ -1,0 +1,98 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/script.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 20 max VUs, 1m30s max duration (incl. graceful stop):
+              * gate: 2.00 iterations/s for 1m0s (maxVUs: 5-20, exec: visit, gracefulStop: 30s)
+
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+time="2026-12-01T17:23:18Z" level=warning msg="Request Failed" error="Get \"http://beer-tracker-statistics-service-canary:8084/statistics/me\": request timeout"
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:notifications_acknowledge}
+    ✓ 'p(95)<500' p(95)=0s
+
+    http_req_duration{name:notifications_list}
+    ✓ 'p(95)<500' p(95)=0s
+
+    http_req_failed
+    ✗ 'rate<0.01' rate=14.28%
+
+      {name:notifications_acknowledge}
+      ✓ 'rate<0.005' rate=0.00%
+
+      {name:notifications_list}
+      ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    HTTP
+    http_req_duration......................: avg=1.46s   p(50)=55.63ms p(95)=7.01s   p(99)=9.4s    max=10s    
+      { expected_response:true }...........: avg=40.35ms p(50)=55.14ms p(95)=59.85ms p(99)=60.38ms max=60.51ms
+      { name:notifications_acknowledge }...: avg=0s      p(50)=0s      p(95)=0s      p(99)=0s      max=0s     
+      { name:notifications_list }..........: avg=0s      p(50)=0s      p(95)=0s      p(99)=0s      max=0s     
+    http_req_failed........................: 14.28% 1 out of 7
+      { name:notifications_acknowledge }...: 0.00%  0 out of 0
+      { name:notifications_list }..........: 0.00%  0 out of 0
+    http_reqs..............................: 7      0.583519/s
+
+    EXECUTION
+    vus....................................: 0      min=0      max=0
+    vus_max................................: 5      min=5      max=5
+
+    NETWORK
+    data_received..........................: 4.0 kB 330 B/s
+    data_sent..............................: 4.8 kB 399 B/s
+
+
+
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+time="2026-12-01T17:23:21Z" level=error msg="thresholds on metrics 'http_req_failed' were crossed; at least one has abortOnFail enabled, stopping test prematurely"
