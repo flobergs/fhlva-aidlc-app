@@ -305,7 +305,11 @@ Kontroll-Gate (B), Log: [`gate-step10-4-prod-canary-flag-off.log`](gate-step10-4
 
 Gesamt 0 von 654 fehlgeschlagen, Checks 629/629. Befund: **Die Schwelle loest keinen Fehlalarm aus**, ohne Flag liegt p95 mit 7,3 ms deutlich unter 20 ms. `notifications_acknowledge` faellt ohne Flag wieder auf 0 Requests.
 
-C (Flag wieder `"true"`): _folgt._
+#### C: Flag wieder `"true"`
+
+**Vorhersage (vor dem Push festgehalten):** Das verschaerfte SLO wird mit dem Canary mit eingeschaltetem Flag verletzt. Nach zweimaligem Versuch (Upgrade + 1 Retry) wird der Canary wieder auf den vorherigen Stand zurueckgerollt (Revision 12: gleiches Image `v4x`, Flag aus).
+
+Ergebnis: _folgt nach dem Gate-Lauf._
 
 ## Logs und Status spaeter nachsehen
 
