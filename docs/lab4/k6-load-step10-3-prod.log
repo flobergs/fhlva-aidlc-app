@@ -1,0 +1,507 @@
+time="2026-12-07T15:04:24Z" level=warning msg="DURATION 5m exceeds the smoke cap of 120s; capping it" source=console
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/script.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 2m30s max duration (incl. graceful stop):
+              * smoke: 1 looping VUs for 2m0s (exec: visit, gracefulStop: 30s)
+
+time="2026-12-07T15:04:24Z" level=warning msg="DURATION 5m exceeds the smoke cap of 120s; capping it" source=console
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+Run     [ 100% ] setup()
+smoke   [   0% ]
+
+running (0m26.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+smoke   [   0% ] 1 VUs  0m00.5s/2m0s
+
+running (0m27.0s), 1/1 VUs, 1 complete and 0 interrupted iterations
+smoke   [   1% ] 1 VUs  0m01.5s/2m0s
+
+running (0m28.0s), 1/1 VUs, 2 complete and 0 interrupted iterations
+smoke   [   2% ] 1 VUs  0m02.5s/2m0s
+
+running (0m29.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+smoke   [   3% ] 1 VUs  0m03.5s/2m0s
+
+running (0m30.0s), 1/1 VUs, 4 complete and 0 interrupted iterations
+smoke   [   4% ] 1 VUs  0m04.5s/2m0s
+
+running (0m31.0s), 1/1 VUs, 5 complete and 0 interrupted iterations
+smoke   [   5% ] 1 VUs  0m05.5s/2m0s
+
+running (0m32.0s), 1/1 VUs, 6 complete and 0 interrupted iterations
+smoke   [   5% ] 1 VUs  0m06.5s/2m0s
+
+running (0m33.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+smoke   [   6% ] 1 VUs  0m07.5s/2m0s
+
+running (0m34.0s), 1/1 VUs, 8 complete and 0 interrupted iterations
+smoke   [   7% ] 1 VUs  0m08.5s/2m0s
+
+running (0m35.0s), 1/1 VUs, 9 complete and 0 interrupted iterations
+smoke   [   8% ] 1 VUs  0m09.5s/2m0s
+
+running (0m36.0s), 1/1 VUs, 10 complete and 0 interrupted iterations
+smoke   [   9% ] 1 VUs  0m10.5s/2m0s
+
+running (0m37.0s), 1/1 VUs, 10 complete and 0 interrupted iterations
+smoke   [  10% ] 1 VUs  0m11.5s/2m0s
+
+running (0m38.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+smoke   [  10% ] 1 VUs  0m12.5s/2m0s
+
+running (0m39.0s), 1/1 VUs, 12 complete and 0 interrupted iterations
+smoke   [  11% ] 1 VUs  0m13.5s/2m0s
+
+running (0m40.0s), 1/1 VUs, 13 complete and 0 interrupted iterations
+smoke   [  12% ] 1 VUs  0m14.5s/2m0s
+
+running (0m41.0s), 1/1 VUs, 14 complete and 0 interrupted iterations
+smoke   [  13% ] 1 VUs  0m15.5s/2m0s
+
+running (0m42.0s), 1/1 VUs, 15 complete and 0 interrupted iterations
+smoke   [  14% ] 1 VUs  0m16.5s/2m0s
+
+running (0m43.0s), 1/1 VUs, 16 complete and 0 interrupted iterations
+smoke   [  15% ] 1 VUs  0m17.5s/2m0s
+
+running (0m44.0s), 1/1 VUs, 17 complete and 0 interrupted iterations
+smoke   [  15% ] 1 VUs  0m18.5s/2m0s
+
+running (0m45.0s), 1/1 VUs, 18 complete and 0 interrupted iterations
+smoke   [  16% ] 1 VUs  0m19.5s/2m0s
+
+running (0m46.0s), 1/1 VUs, 19 complete and 0 interrupted iterations
+smoke   [  17% ] 1 VUs  0m20.5s/2m0s
+
+running (0m47.0s), 1/1 VUs, 20 complete and 0 interrupted iterations
+smoke   [  18% ] 1 VUs  0m21.5s/2m0s
+
+running (0m48.0s), 1/1 VUs, 21 complete and 0 interrupted iterations
+smoke   [  19% ] 1 VUs  0m22.5s/2m0s
+
+running (0m49.0s), 1/1 VUs, 22 complete and 0 interrupted iterations
+smoke   [  20% ] 1 VUs  0m23.5s/2m0s
+
+running (0m50.0s), 1/1 VUs, 23 complete and 0 interrupted iterations
+smoke   [  20% ] 1 VUs  0m24.5s/2m0s
+
+running (0m51.0s), 1/1 VUs, 24 complete and 0 interrupted iterations
+smoke   [  21% ] 1 VUs  0m25.5s/2m0s
+
+running (0m52.0s), 1/1 VUs, 25 complete and 0 interrupted iterations
+smoke   [  22% ] 1 VUs  0m26.5s/2m0s
+
+running (0m53.0s), 1/1 VUs, 26 complete and 0 interrupted iterations
+smoke   [  23% ] 1 VUs  0m27.5s/2m0s
+
+running (0m54.0s), 1/1 VUs, 27 complete and 0 interrupted iterations
+smoke   [  24% ] 1 VUs  0m28.5s/2m0s
+
+running (0m55.0s), 1/1 VUs, 28 complete and 0 interrupted iterations
+smoke   [  25% ] 1 VUs  0m29.5s/2m0s
+
+running (0m56.0s), 1/1 VUs, 29 complete and 0 interrupted iterations
+smoke   [  25% ] 1 VUs  0m30.5s/2m0s
+
+running (0m57.0s), 1/1 VUs, 30 complete and 0 interrupted iterations
+smoke   [  26% ] 1 VUs  0m31.5s/2m0s
+
+running (0m58.0s), 1/1 VUs, 31 complete and 0 interrupted iterations
+smoke   [  27% ] 1 VUs  0m32.5s/2m0s
+
+running (0m59.0s), 1/1 VUs, 31 complete and 0 interrupted iterations
+smoke   [  28% ] 1 VUs  0m33.5s/2m0s
+
+running (1m00.0s), 1/1 VUs, 32 complete and 0 interrupted iterations
+smoke   [  29% ] 1 VUs  0m34.5s/2m0s
+
+running (1m01.0s), 1/1 VUs, 33 complete and 0 interrupted iterations
+smoke   [  30% ] 1 VUs  0m35.5s/2m0s
+
+running (1m02.0s), 1/1 VUs, 34 complete and 0 interrupted iterations
+smoke   [  30% ] 1 VUs  0m36.5s/2m0s
+
+running (1m03.0s), 1/1 VUs, 35 complete and 0 interrupted iterations
+smoke   [  31% ] 1 VUs  0m37.5s/2m0s
+
+running (1m04.0s), 1/1 VUs, 36 complete and 0 interrupted iterations
+smoke   [  32% ] 1 VUs  0m38.5s/2m0s
+
+running (1m05.0s), 1/1 VUs, 37 complete and 0 interrupted iterations
+smoke   [  33% ] 1 VUs  0m39.5s/2m0s
+
+running (1m06.0s), 1/1 VUs, 38 complete and 0 interrupted iterations
+smoke   [  34% ] 1 VUs  0m40.5s/2m0s
+
+running (1m07.0s), 1/1 VUs, 39 complete and 0 interrupted iterations
+smoke   [  35% ] 1 VUs  0m41.5s/2m0s
+
+running (1m08.0s), 1/1 VUs, 40 complete and 0 interrupted iterations
+smoke   [  35% ] 1 VUs  0m42.5s/2m0s
+
+running (1m09.0s), 1/1 VUs, 41 complete and 0 interrupted iterations
+smoke   [  36% ] 1 VUs  0m43.5s/2m0s
+
+running (1m10.0s), 1/1 VUs, 42 complete and 0 interrupted iterations
+smoke   [  37% ] 1 VUs  0m44.5s/2m0s
+
+running (1m11.0s), 1/1 VUs, 43 complete and 0 interrupted iterations
+smoke   [  38% ] 1 VUs  0m45.5s/2m0s
+
+running (1m12.0s), 1/1 VUs, 44 complete and 0 interrupted iterations
+smoke   [  39% ] 1 VUs  0m46.5s/2m0s
+
+running (1m13.0s), 1/1 VUs, 45 complete and 0 interrupted iterations
+smoke   [  40% ] 1 VUs  0m47.5s/2m0s
+
+running (1m14.0s), 1/1 VUs, 46 complete and 0 interrupted iterations
+smoke   [  40% ] 1 VUs  0m48.5s/2m0s
+
+running (1m15.0s), 1/1 VUs, 47 complete and 0 interrupted iterations
+smoke   [  41% ] 1 VUs  0m49.5s/2m0s
+
+running (1m16.0s), 1/1 VUs, 48 complete and 0 interrupted iterations
+smoke   [  42% ] 1 VUs  0m50.5s/2m0s
+
+running (1m17.0s), 1/1 VUs, 49 complete and 0 interrupted iterations
+smoke   [  43% ] 1 VUs  0m51.5s/2m0s
+
+running (1m18.0s), 1/1 VUs, 49 complete and 0 interrupted iterations
+smoke   [  44% ] 1 VUs  0m52.5s/2m0s
+
+running (1m19.0s), 1/1 VUs, 50 complete and 0 interrupted iterations
+smoke   [  45% ] 1 VUs  0m53.5s/2m0s
+
+running (1m20.0s), 1/1 VUs, 51 complete and 0 interrupted iterations
+smoke   [  45% ] 1 VUs  0m54.5s/2m0s
+
+running (1m21.0s), 1/1 VUs, 52 complete and 0 interrupted iterations
+smoke   [  46% ] 1 VUs  0m55.5s/2m0s
+
+running (1m22.0s), 1/1 VUs, 53 complete and 0 interrupted iterations
+smoke   [  47% ] 1 VUs  0m56.5s/2m0s
+
+running (1m23.0s), 1/1 VUs, 54 complete and 0 interrupted iterations
+smoke   [  48% ] 1 VUs  0m57.5s/2m0s
+
+running (1m24.0s), 1/1 VUs, 55 complete and 0 interrupted iterations
+smoke   [  49% ] 1 VUs  0m58.5s/2m0s
+
+running (1m25.0s), 1/1 VUs, 56 complete and 0 interrupted iterations
+smoke   [  50% ] 1 VUs  0m59.5s/2m0s
+
+running (1m26.0s), 1/1 VUs, 57 complete and 0 interrupted iterations
+smoke   [  50% ] 1 VUs  1m00.5s/2m0s
+
+running (1m27.0s), 1/1 VUs, 58 complete and 0 interrupted iterations
+smoke   [  51% ] 1 VUs  1m01.5s/2m0s
+
+running (1m28.0s), 1/1 VUs, 59 complete and 0 interrupted iterations
+smoke   [  52% ] 1 VUs  1m02.5s/2m0s
+
+running (1m29.0s), 1/1 VUs, 60 complete and 0 interrupted iterations
+smoke   [  53% ] 1 VUs  1m03.5s/2m0s
+
+running (1m30.0s), 1/1 VUs, 61 complete and 0 interrupted iterations
+smoke   [  54% ] 1 VUs  1m04.5s/2m0s
+
+running (1m31.0s), 1/1 VUs, 62 complete and 0 interrupted iterations
+smoke   [  55% ] 1 VUs  1m05.5s/2m0s
+
+running (1m32.0s), 1/1 VUs, 63 complete and 0 interrupted iterations
+smoke   [  55% ] 1 VUs  1m06.5s/2m0s
+
+running (1m33.0s), 1/1 VUs, 64 complete and 0 interrupted iterations
+smoke   [  56% ] 1 VUs  1m07.5s/2m0s
+
+running (1m34.0s), 1/1 VUs, 65 complete and 0 interrupted iterations
+smoke   [  57% ] 1 VUs  1m08.5s/2m0s
+
+running (1m35.0s), 1/1 VUs, 66 complete and 0 interrupted iterations
+smoke   [  58% ] 1 VUs  1m09.5s/2m0s
+
+running (1m36.0s), 1/1 VUs, 67 complete and 0 interrupted iterations
+smoke   [  59% ] 1 VUs  1m10.5s/2m0s
+
+running (1m37.0s), 1/1 VUs, 68 complete and 0 interrupted iterations
+smoke   [  60% ] 1 VUs  1m11.5s/2m0s
+
+running (1m38.0s), 1/1 VUs, 69 complete and 0 interrupted iterations
+smoke   [  60% ] 1 VUs  1m12.5s/2m0s
+
+running (1m39.0s), 1/1 VUs, 70 complete and 0 interrupted iterations
+smoke   [  61% ] 1 VUs  1m13.5s/2m0s
+
+running (1m40.0s), 1/1 VUs, 71 complete and 0 interrupted iterations
+smoke   [  62% ] 1 VUs  1m14.5s/2m0s
+
+running (1m41.0s), 1/1 VUs, 72 complete and 0 interrupted iterations
+smoke   [  63% ] 1 VUs  1m15.5s/2m0s
+
+running (1m42.0s), 1/1 VUs, 72 complete and 0 interrupted iterations
+smoke   [  64% ] 1 VUs  1m16.5s/2m0s
+
+running (1m43.0s), 1/1 VUs, 73 complete and 0 interrupted iterations
+smoke   [  65% ] 1 VUs  1m17.5s/2m0s
+
+running (1m44.0s), 1/1 VUs, 74 complete and 0 interrupted iterations
+smoke   [  65% ] 1 VUs  1m18.5s/2m0s
+
+running (1m45.0s), 1/1 VUs, 75 complete and 0 interrupted iterations
+smoke   [  66% ] 1 VUs  1m19.5s/2m0s
+
+running (1m46.0s), 1/1 VUs, 76 complete and 0 interrupted iterations
+smoke   [  67% ] 1 VUs  1m20.5s/2m0s
+
+running (1m47.0s), 1/1 VUs, 77 complete and 0 interrupted iterations
+smoke   [  68% ] 1 VUs  1m21.5s/2m0s
+
+running (1m48.0s), 1/1 VUs, 78 complete and 0 interrupted iterations
+smoke   [  69% ] 1 VUs  1m22.5s/2m0s
+
+running (1m49.0s), 1/1 VUs, 79 complete and 0 interrupted iterations
+smoke   [  70% ] 1 VUs  1m23.5s/2m0s
+
+running (1m50.0s), 1/1 VUs, 80 complete and 0 interrupted iterations
+smoke   [  70% ] 1 VUs  1m24.5s/2m0s
+
+running (1m51.0s), 1/1 VUs, 81 complete and 0 interrupted iterations
+smoke   [  71% ] 1 VUs  1m25.5s/2m0s
+
+running (1m52.0s), 1/1 VUs, 82 complete and 0 interrupted iterations
+smoke   [  72% ] 1 VUs  1m26.5s/2m0s
+
+running (1m53.0s), 1/1 VUs, 83 complete and 0 interrupted iterations
+smoke   [  73% ] 1 VUs  1m27.5s/2m0s
+
+running (1m54.0s), 1/1 VUs, 84 complete and 0 interrupted iterations
+smoke   [  74% ] 1 VUs  1m28.5s/2m0s
+
+running (1m55.0s), 1/1 VUs, 85 complete and 0 interrupted iterations
+smoke   [  75% ] 1 VUs  1m29.5s/2m0s
+
+running (1m56.0s), 1/1 VUs, 86 complete and 0 interrupted iterations
+smoke   [  75% ] 1 VUs  1m30.5s/2m0s
+
+running (1m57.0s), 1/1 VUs, 87 complete and 0 interrupted iterations
+smoke   [  76% ] 1 VUs  1m31.5s/2m0s
+
+running (1m58.0s), 1/1 VUs, 88 complete and 0 interrupted iterations
+smoke   [  77% ] 1 VUs  1m32.5s/2m0s
+
+running (1m59.0s), 1/1 VUs, 89 complete and 0 interrupted iterations
+smoke   [  78% ] 1 VUs  1m33.5s/2m0s
+
+running (2m00.0s), 1/1 VUs, 90 complete and 0 interrupted iterations
+smoke   [  79% ] 1 VUs  1m34.5s/2m0s
+
+running (2m01.0s), 1/1 VUs, 91 complete and 0 interrupted iterations
+smoke   [  80% ] 1 VUs  1m35.5s/2m0s
+
+running (2m02.0s), 1/1 VUs, 92 complete and 0 interrupted iterations
+smoke   [  80% ] 1 VUs  1m36.5s/2m0s
+
+running (2m03.0s), 1/1 VUs, 93 complete and 0 interrupted iterations
+smoke   [  81% ] 1 VUs  1m37.5s/2m0s
+
+running (2m04.0s), 1/1 VUs, 94 complete and 0 interrupted iterations
+smoke   [  82% ] 1 VUs  1m38.5s/2m0s
+
+running (2m05.0s), 1/1 VUs, 95 complete and 0 interrupted iterations
+smoke   [  83% ] 1 VUs  1m39.5s/2m0s
+
+running (2m06.0s), 1/1 VUs, 95 complete and 0 interrupted iterations
+smoke   [  84% ] 1 VUs  1m40.5s/2m0s
+
+running (2m07.0s), 1/1 VUs, 96 complete and 0 interrupted iterations
+smoke   [  85% ] 1 VUs  1m41.5s/2m0s
+
+running (2m08.0s), 1/1 VUs, 97 complete and 0 interrupted iterations
+smoke   [  85% ] 1 VUs  1m42.5s/2m0s
+
+running (2m09.0s), 1/1 VUs, 98 complete and 0 interrupted iterations
+smoke   [  86% ] 1 VUs  1m43.5s/2m0s
+
+running (2m10.0s), 1/1 VUs, 99 complete and 0 interrupted iterations
+smoke   [  87% ] 1 VUs  1m44.5s/2m0s
+
+running (2m11.0s), 1/1 VUs, 100 complete and 0 interrupted iterations
+smoke   [  88% ] 1 VUs  1m45.5s/2m0s
+
+running (2m12.0s), 1/1 VUs, 101 complete and 0 interrupted iterations
+smoke   [  89% ] 1 VUs  1m46.5s/2m0s
+
+running (2m13.0s), 1/1 VUs, 102 complete and 0 interrupted iterations
+smoke   [  90% ] 1 VUs  1m47.5s/2m0s
+
+running (2m14.0s), 1/1 VUs, 103 complete and 0 interrupted iterations
+smoke   [  90% ] 1 VUs  1m48.5s/2m0s
+
+running (2m15.0s), 1/1 VUs, 104 complete and 0 interrupted iterations
+smoke   [  91% ] 1 VUs  1m49.5s/2m0s
+
+running (2m16.0s), 1/1 VUs, 105 complete and 0 interrupted iterations
+smoke   [  92% ] 1 VUs  1m50.5s/2m0s
+
+running (2m17.0s), 1/1 VUs, 106 complete and 0 interrupted iterations
+smoke   [  93% ] 1 VUs  1m51.5s/2m0s
+
+running (2m18.0s), 1/1 VUs, 107 complete and 0 interrupted iterations
+smoke   [  94% ] 1 VUs  1m52.5s/2m0s
+
+running (2m19.0s), 1/1 VUs, 108 complete and 0 interrupted iterations
+smoke   [  95% ] 1 VUs  1m53.5s/2m0s
+
+running (2m20.0s), 1/1 VUs, 109 complete and 0 interrupted iterations
+smoke   [  95% ] 1 VUs  1m54.5s/2m0s
+
+running (2m21.0s), 1/1 VUs, 110 complete and 0 interrupted iterations
+smoke   [  96% ] 1 VUs  1m55.5s/2m0s
+
+running (2m22.0s), 1/1 VUs, 111 complete and 0 interrupted iterations
+smoke   [  97% ] 1 VUs  1m56.5s/2m0s
+
+running (2m23.0s), 1/1 VUs, 112 complete and 0 interrupted iterations
+smoke   [  98% ] 1 VUs  1m57.5s/2m0s
+
+running (2m24.0s), 1/1 VUs, 113 complete and 0 interrupted iterations
+smoke   [  99% ] 1 VUs  1m58.5s/2m0s
+
+running (2m25.0s), 1/1 VUs, 114 complete and 0 interrupted iterations
+smoke   [ 100% ] 1 VUs  1m59.5s/2m0s
+
+running (2m26.0s), 1/1 VUs, 114 complete and 0 interrupted iterations
+smoke ↓ [ 100% ] 1 VUs  2m0s
+time="2026-12-07T15:06:50Z" level=warning msg="DURATION 5m exceeds the smoke cap of 120s; capping it" source=console
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:notifications_acknowledge}
+    ✓ 'p(95)<500' p(95)=23.9ms
+
+    http_req_duration{name:notifications_list}
+    ✓ 'p(95)<500' p(95)=35.45ms
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 723     4.951061/s
+    checks_succeeded...: 100.00% 723 out of 723
+    checks_failed......: 0.00%   0 out of 723
+
+    ✓ statistics_me 2xx
+    ✓ statistics_trend 2xx
+    ✓ tracking_list 2xx
+    ✓ tracking_create 2xx
+    ✓ statistics_global 2xx
+    ✓ notifications_list 2xx
+    ✓ notifications_acknowledge 2xx
+
+    HTTP
+    http_req_duration......................: avg=37.39ms p(50)=3.51ms p(95)=61.09ms p(99)=1.22s   max=1.74s   
+      { expected_response:true }...........: avg=37.39ms p(50)=3.51ms p(95)=61.09ms p(99)=1.22s   max=1.74s   
+      { name:notifications_acknowledge }...: avg=8.35ms  p(50)=4.98ms p(95)=23.9ms  p(99)=37.23ms max=91.54ms 
+      { name:notifications_list }..........: avg=24.25ms p(50)=20.3ms p(95)=35.45ms p(99)=54.62ms max=155.03ms
+    http_req_failed........................: 0.00%  0 out of 823
+    http_reqs..............................: 823    5.635855/s
+
+    EXECUTION
+    iteration_duration.....................: avg=1.04s   p(50)=1.04s  p(95)=1.07s   p(99)=1.1s    max=1.25s   
+    iterations.............................: 115    0.787513/s
+    vus....................................: 1      min=0        max=1
+    vus_max................................: 1      min=1        max=1
+
+    NETWORK
+    data_received..........................: 1.5 MB 10 kB/s
+    data_sent..............................: 662 kB 4.5 kB/s
+
+
+
+
+running (2m26.0s), 0/1 VUs, 115 complete and 0 interrupted iterations
+smoke ✓ [ 100% ] 1 VUs  2m0s

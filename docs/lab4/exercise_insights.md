@@ -259,7 +259,25 @@ Gesamt: `http_req_failed` 0,00 % (0 von 786), Checks 761/761. Gate gruen, weil 3
 
 Befund Gate: **Vorhersage fuer den Canary bestaetigt.** Der Canary misst `notifications_list` p50 29 ms statt ca. 6 ms ohne Flag. Die Groessenordnung passt zu staging (p95 39–51 ms), Einzellaeufe streuen.
 
-Ergebnis k6-Job (beide Tracks): _folgt._
+Ergebnis k6-Job (`load/k8s/job.yaml`, 15:04 UTC): Profil `smoke`, **1 VU**, 2 min (die ConfigMap sagt `DURATION: 5m`, das Skript kappt `smoke` auf 120 s), 115 Iterationen, 0 von 823 Requests fehlgeschlagen, Checks 723/723. Log: [`k6-load-step10-3-prod.log`](k6-load-step10-3-prod.log).
+
+| Messung | Schritt | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|
+| 10.1b staging, Flag aus | `notifications_list` | 5,58 ms | 7,61 ms | 9,31 ms | 10,64 ms |
+| 10.3 prod-Gate, nur Canary | `notifications_list` | 29,22 ms | 39,32 ms | 46,06 ms | 49,87 ms |
+| 10.3 k6-Job ueber den Haupt-Service | `notifications_list` | **20,3 ms** | **35,45 ms** | 54,62 ms | 155,03 ms |
+| 10.3 k6-Job | `notifications_acknowledge` | 4,98 ms | 23,9 ms | 37,23 ms | 91,54 ms |
+
+Befund: **Die erwartete 50:50-Mischung ist nicht eingetreten**, p50 liegt mit 20 ms beim Canary, nicht beim stabilen Pod (vgl. Vorgabe: p50 8 ms, p95 39 ms). Nachweis ueber die Pod-Logs im Job-Zeitraum: Der Canary schreibt bei jedem Warnungs-Abruf `Created … warning` fuer den k6-Nutzer, **115-mal** (= 115 Iterationen). Der stabile Pod hat nur seine Scheduler-Meldungen. **Alle Requests gingen an den Canary.**
+
+Ursache: Der Haupt-Service `beer-tracker-health-notification-service` hat zwar beide Pods als Endpunkte (stabil `10.244.0.19`, Canary `10.244.0.31`), aber kube-proxy verteilt **pro TCP-Verbindung**, nicht pro Request. k6 haelt pro VU eine Keep-Alive-Verbindung offen, 1 VU = 1 Verbindung = 1 Pod fuer den ganzen Lauf. Das Verhaeltnis `canary.replicas : replicaCount` ist also nur bei vielen Verbindungen (viele Nutzer bzw. VUs) ein Traffic-Anteil. Welcher Pod getroffen wird, ist bei 1 VU Zufall: Hier war es der Canary, bei einem neuen Lauf koennte es der stabile Pod sein.
+
+Folgerungen:
+
+- Fuer einen echten Mischwert braucht es mehrere Verbindungen, z. B. Profil `average` bzw. mehr VUs, oder k6 mit `noConnectionReuse`.
+- Fuer die Nutzer heisst das: Wer auf dem Canary landet, bleibt (bei Keep-Alive) dort und sieht das Feature dauerhaft, nicht bei jedem zweiten Request.
+- Die Vorhersage „Canary langsamer“ ist bestaetigt; „von aussen 50:50-Mischung“ ist bei diesem Lastprofil **widerlegt**.
+
 
 
 ## Logs und Status spaeter nachsehen
