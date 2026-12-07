@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–10 inkl. 10.6 sind erledigt (2026-12-07): prod (Rev. 17) laeuft `health-notification-service:v5` mit `FEATURE_LIVE_WARNINGS` aus, staging (Rev. 13) `v6` mit Flag an und Cache 30 s (`LIVE_WARNINGS_CACHE_SECONDS`); `statistics-service:v2`; beide HelmReleases `READY True`. SLO `notifications_list` p95 < 30 ms (`load/slo.json`). Offen: A3 (Abgabeformat); optional `v6` nach prod. Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
+Lab 4 Schritte 1–10 inkl. 10.6 sind erledigt (2026-12-07): staging (Rev. 13) und prod (Rev. 20) laufen `health-notification-service:v6` mit `FEATURE_LIVE_WARNINGS: "true"` und `LIVE_WARNINGS_CACHE_SECONDS: "30"`, `statistics-service:v2`; beide HelmReleases `READY True`. SLO `notifications_list` p95 < 30 ms (`load/slo.json`). Offen: A3 (Abgabeformat). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
 
 - Herunterfahren: `minikube stop`, dann VS Code schliessen. Optional Podman Desktop beenden oder `wsl --shutdown`.
 - Fortsetzen: Podman Desktop starten, VS Code oeffnen, „Reopen in Container“ (nicht Rebuild), dann im Devcontainer:
@@ -41,7 +41,7 @@ Rahmen: Jedes Teammitglied hat einen **eigenen Fork** mit eigenem Cluster. Pushe
 - [x] **A2 Rueckmeldung Schritte 1–4** an die Lehrveranstaltung (erledigt, bestaetigt 2026-12-07).
 - [ ] **A3 Abgabeformat klaeren:** Fuer Lab 4 liegt kein `Lab_4-SRE3.pdf` in `docs/` (Lab 1–3 haben eines). Falls es eine Lab-4-Aufgabe in Moodle/PDF gibt, deren Vorgaben gegen `docs/lab4/` pruefen. Inhaltlich sind Schritte 1–9 durch `setup_*.md`, `exercise_insights.md` und `helm_insights.md` abgedeckt. Schritt 5 (Umsehen) ist nur als erledigt vermerkt.
 
-### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`) — erledigt 2026-12-07 (10.1–10.5 + Doku; Verlauf und Zusammenfassung in `docs/lab4/exercise_insights.md`). 10.6 (Cache, `v6`) erledigt 2026-12-07, nur staging
+### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`) — erledigt 2026-12-07 (10.1–10.5 + Doku; Verlauf und Zusammenfassung in `docs/lab4/exercise_insights.md`). 10.6 (Cache, `v6`) erledigt 2026-12-07, staging und prod (Canary, dann Promote)
 
 | Teil | Inhalt | Zeit |
 |---|---|---|

@@ -345,7 +345,7 @@ Ein **Pull Request** ist die Anfrage, einen Branch in einen anderen (meist `main
 | 7 | Canary `v2` in prod (stable `latest` + canary `v2`, ≈50:50), prod Revision 3; normaler Service 2 Endpoints, Canary-Service 1 | erledigt (2026-11-30) |
 | 8 | kaputter Canary `v3`, Gate in prod an → Rollback, `Stalled` (Ablauf: `exercise_insights.md`) | erledigt (2026-12-01) |
 | 9 | `git revert` (`db57a6a`, prod Revision 8, `READY True`), dann Canary promoten oder abbrechen | erledigt (2026-12-01): Revert Rev. 8, Promote `ca8c588` Rev. 10, prod laeuft `v2` |
-| 10 | eigene Uebung: „slow feature“ `FEATURE_LIVE_WARNINGS` (`health-notification-service`), SLO 500 → 20 → 25 ms, Flag an → Rollback/`Stalled`, `v5` (2 statt 7 Aufrufe) noch zu langsam | erledigt (2026-12-07): „Ship the code, not the feature“, `v5` Flag aus, staging Rev. 12, prod Rev. 17 (Ablauf: `exercise_insights.md`); 10.6 Stretch optional |
+| 10 | eigene Uebung: „slow feature“ `FEATURE_LIVE_WARNINGS` (`health-notification-service`), SLO 500 → 20 → 25 ms, Flag an → Rollback/`Stalled`, `v5` (2 statt 7 Aufrufe) noch zu langsam | erledigt (2026-12-07): „Ship the code, not the feature“, `v5` Flag aus, staging Rev. 12, prod Rev. 17 (Ablauf: `exercise_insights.md`); 10.6: `v6` (Cache 30 s) mit Feature an, Canary + Promote, staging Rev. 13, prod Rev. 20 |
 | 11 | Traffic auf prod (k6-Job) | erledigt mit 10.3 (2026-12-07): 1 VU = 1 Verbindung = 1 Pod |
 
 Beobachtungen, Zeitablaeufe und Logs der Uebungsschritte 6–9: [`exercise_insights.md`](exercise_insights.md).

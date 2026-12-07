@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | 10.1 `e50806d`…`fc56838`, 10.2 `870009a`, 10.3 `7fb6ebf`, 10.4 `a65debd` `85c29ce` `984e1a8`, 10.5 `45a1900` `5bf41fa` `e02a943` `6c2a4b5` | staging, prod | Baseline p95 ca. 8 ms; Flag an 39–51 ms, Gate (500 ms) gruen; SLO 20 ms → Flag an 2× rot, `Stalled`; `v5` (2 statt 7 Aufrufe) + SLO 25 ms noch rot; **Ship the code, not the feature**: `v5` Flag aus, beide gruen ; 10.6 (`5d744bb`, `37d2f8b`): `v6` mit Cache 30 s, Flag an, SLO 30 ms, Gate gruen (p95 14 ms) | staging 13, prod 17 (2026-12-07) |
+| 10 Eigenes SLO brechen | 10.1 `e50806d`…`fc56838`, 10.2 `870009a`, 10.3 `7fb6ebf`, 10.4 `a65debd` `85c29ce` `984e1a8`, 10.5 `45a1900` `5bf41fa` `e02a943` `6c2a4b5` | staging, prod | Baseline p95 ca. 8 ms; Flag an 39–51 ms, Gate (500 ms) gruen; SLO 20 ms → Flag an 2× rot, `Stalled`; `v5` (2 statt 7 Aufrufe) + SLO 25 ms noch rot; **Ship the code, not the feature**: `v5` Flag aus, beide gruen ; 10.6 (`5d744bb`, `37d2f8b`): `v6` mit Cache 30 s, Flag an, SLO 30 ms, Gate gruen (p95 14 ms) ; prod Canary `20f3d78` (p95 12,5 ms) und Promote `e0fd633` (p95 13,3 ms): **`v6` mit Feature in beiden Stages** | staging 13, prod 20 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -459,7 +459,14 @@ Canary: Commit `20f3d78` (`canary.enabled: true`, `tag: v6`, `canary.env`: Flag 
 
 Promote: stabil `image.tag: v6`, Flag und Cache in `env` (gelten damit fuer alle Pods), `canary.enabled: false`, `canary.env: {}`.
 
-Ergebnis Promote: _folgt._
+Ergebnis Promote: Commit `e0fd633`, prod-Revision 20, Pod `…77d5c7b95c-tb8t2` (`v6`, `Feature LIVE_WARNINGS ON`), Canary entfernt, Gate 17:32:33 UTC `Succeeded` gegen den Haupt-Service (`NOTIFICATIONS_URL=…health-notification-service:8083`), `READY True`. `notifications_list` p50 6,19 ms, p95 **13,29 ms** ✓ `p(95)<30`, p99 19,38 ms, max 26,63 ms; `notifications_acknowledge` 11 Requests, p95 19,3 ms; 0 von 671 fehlgeschlagen. Log: [`gate-step10-6-prod-v6-promote-run1.log`](gate-step10-6-prod-v6-promote-run1.log).
+
+Beobachtungen beim Promote:
+
+- **Kurze Luecke ohne bereiten Pod (ca. 20 s, 17:32:08–17:32:29):** Der alte stabile Pod (`v5`) und der Canary wurden beendet, bevor der neue `v6`-Pod bereit war. Ursache: `maxSurge: 0` in `values-minikube.yaml` (Ressourcen sparen) bei `replicaCount: 1`. Der Canary hilft hier nicht, weil `canary.enabled: false` ihn im selben Upgrade entfernt. In echtem Betrieb: mind. 2 Replicas oder `maxSurge: 1`, oder zuerst promoten und den Canary erst im naechsten Commit abschalten.
+- staging und prod haben jetzt denselben ReplicaSet-Hash `77d5c7b95c`: gleiches Pod-Template (Image `v6`, gleiche `env`), also derselbe Stand in beiden Stages.
+
+**Endzustand Schritt 10 (2026-12-07 17:33 UTC):** staging Revision 13 und prod Revision 20 laufen `health-notification-service:v6` mit `FEATURE_LIVE_WARNINGS: "true"` und `LIVE_WARNINGS_CACHE_SECONDS: "30"`, beide `READY True`. SLO `notifications_list` p95 < 30 ms. Das Feature ist damit fuer alle Nutzer an; der kritische Punkt oben (Gate-Lastprofil vs. echte Nutzer) gilt weiter.
 
 ## Logs und Status spaeter nachsehen
 
