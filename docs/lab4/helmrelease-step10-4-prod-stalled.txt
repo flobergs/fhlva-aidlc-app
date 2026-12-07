@@ -1,0 +1,34 @@
+# 2026-12-07T16:25:24Z kubectl get helmrelease -n beer-tracker-prod
+NAME           AGE   READY   STATUS
+beer-tracker   10d   False   Helm rollback to previous release beer-tracker-prod/beer-tracker.v14 with chart beer-tracker@0.2.2+1 succeeded
+
+# conditions
+Stalled=True RetriesExceeded: Failed to upgrade after 2 attempt(s)
+Ready=False RollbackSucceeded: Helm rollback to previous release beer-tracker-prod/beer-tracker.v14 with chart beer-tracker@0.2.2+1 succeeded
+Released=True UpgradeSucceeded: Helm upgrade succeeded for release beer-tracker-prod/beer-tracker.v15 with chart beer-tracker@0.2.2+1
+Remediated=True RollbackSucceeded: Helm rollback to previous release beer-tracker-prod/beer-tracker.v14 with chart beer-tracker@0.2.2+1 succeeded
+TestSuccess=False TestFailed: Helm test failed for release beer-tracker-prod/beer-tracker.v15 with chart beer-tracker@0.2.2+1: failed early due to stalled resources: [Pod/beer-tracker-prod/beer-tracker-k6-gate status: 'Failed']
+
+# helm history
+REVISION	UPDATED                 	STATUS    	CHART               	APP VERSION	DESCRIPTION     
+12      	Mon Dec  7 15:56:36 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+13      	Mon Dec  7 16:22:53 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+14      	Mon Dec  7 16:23:33 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Rollback to 12  
+15      	Mon Dec  7 16:24:10 2026	superseded	beer-tracker-0.2.2+1	1.0.0      	Upgrade complete
+16      	Mon Dec  7 16:24:50 2026	deployed  	beer-tracker-0.2.2+1	1.0.0      	Rollback to 14  
+
+# canary pods
+NAME                                                              READY   STATUS    RESTARTS        AGE
+beer-tracker-health-notification-service-6d7d98b8f4-tqjnw         1/1     Running   5 (7h30m ago)   10d
+beer-tracker-health-notification-service-canary-777fb8b5b42prkp   1/1     Running   0               33s
+
+# events (HelmRelease)
+LAST SEEN   TYPE      REASON              OBJECT                     MESSAGE
+28m         Normal    UpgradeSucceeded    HelmRelease/beer-tracker   Helm upgrade succeeded for release beer-tracker-prod/beer-tracker.v12 with chart beer-tracker@0.2.2+1
+27m         Normal    TestSucceeded       HelmRelease/beer-tracker   Helm test succeeded for release beer-tracker-prod/beer-tracker.v12 with chart beer-tracker@0.2.2+1: 1 test hook completed successfully
+2m6s        Normal    UpgradeSucceeded    HelmRelease/beer-tracker   Helm upgrade succeeded for release beer-tracker-prod/beer-tracker.v13 with chart beer-tracker@0.2.2+1
+111s        Warning   TestFailed          HelmRelease/beer-tracker   Helm test failed for release beer-tracker-prod/beer-tracker.v13 with chart beer-tracker@0.2.2+1: failed early due to stalled resources: [Pod/beer-tracker-prod/beer-tracker-k6-gate status: 'Failed']
+85s         Normal    RollbackSucceeded   HelmRelease/beer-tracker   Helm rollback to previous release beer-tracker-prod/beer-tracker.v12 with chart beer-tracker@0.2.2+1 succeeded
+49s         Normal    UpgradeSucceeded    HelmRelease/beer-tracker   Helm upgrade succeeded for release beer-tracker-prod/beer-tracker.v15 with chart beer-tracker@0.2.2+1
+34s         Warning   TestFailed          HelmRelease/beer-tracker   Helm test failed for release beer-tracker-prod/beer-tracker.v15 with chart beer-tracker@0.2.2+1: failed early due to stalled resources: [Pod/beer-tracker-prod/beer-tracker-k6-gate status: 'Failed']
+8s          Normal    RollbackSucceeded   HelmRelease/beer-tracker   Helm rollback to previous release beer-tracker-prod/beer-tracker.v14 with chart beer-tracker@0.2.2+1 succeeded

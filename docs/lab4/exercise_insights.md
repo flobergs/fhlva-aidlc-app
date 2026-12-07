@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen; 10.3 (`7fb6ebf`): prod Canary mit Flag, Gate (nur Canary) p95 39,3 ms, gruen | staging 4–7, prod 11 (2026-12-07) |
+| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen; 10.3 (`7fb6ebf`): prod Canary mit Flag, Gate (nur Canary) p95 39,3 ms, gruen; 10.4 (`a65debd`, `85c29ce`, `984e1a8`): SLO p95 20 ms, Kontrolllauf gruen, Flag an → 2× ✗, `Stalled` | staging 4–7, prod 11–16 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -309,7 +309,32 @@ Gesamt 0 von 654 fehlgeschlagen, Checks 629/629. Befund: **Die Schwelle loest ke
 
 **Vorhersage (vor dem Push festgehalten):** Das verschaerfte SLO wird mit dem Canary mit eingeschaltetem Flag verletzt. Nach zweimaligem Versuch (Upgrade + 1 Retry) wird der Canary wieder auf den vorherigen Stand zurueckgerollt (Revision 12: gleiches Image `v4x`, Flag aus).
 
-Ergebnis: _folgt nach dem Gate-Lauf._
+Ergebnis: Commit `984e1a8`, Flux-Abgleich 16:22 UTC. **Vorhersage bestaetigt**: Der Gate schlaegt zweimal fehl, Flux rollt jeweils zurueck, danach `Stalled`. prod laeuft wieder mit dem Canary ohne Flag (`…777fb8b5b4-2prkp`, Log `Feature LIVE_WARNINGS off`). Kein Request ist fehlgeschlagen; der Gate scheitert allein an der Latenz.
+
+| Zeit (UTC) | Revision | Ereignis |
+|---|---|---|
+| 16:22:53 | 13 | Upgrade, Canary `…56cdb7d67-wj6zh` mit Flag |
+| 16:23:18 | 13 | Gate Run 1 startet; nach ca. 8 s Messzeit ✗ `p(95)<20`, k6 bricht ab (`abortOnFail`) |
+| 16:23:33 | 14 | `Rollback to 12`, Canary ohne Flag |
+| 16:24:10 | 15 | Retry (Upgrade), Canary `…56cdb7d67-2wcvh` mit Flag |
+| 16:24:35 | 15 | Gate Run 2, wieder ✗ nach ca. 7 s |
+| 16:24:50 | 16 | `Rollback to 14` (= Stand von 12) |
+| 16:25:18 | 16 | `Stalled=True RetriesExceeded: Failed to upgrade after 2 attempt(s)`, `Ready=False` |
+
+| Lauf | `notifications_list` Requests | p50 | p95 | max | Schwelle | `acknowledge` p95 | Fehler |
+|---|---|---|---|---|---|---|---|
+| Run 1 (Rev. 13) | 16 | 23,43 ms | **34,96 ms** | 35,84 ms | ✗ `p(95)<20` | 15,95 ms ✓ | 0/124 |
+| Run 2 (Rev. 15) | 14 | 23,76 ms | **29,74 ms** | 34,53 ms | ✗ `p(95)<20` | 14,81 ms ✓ | 0/114 |
+
+Logs: [`gate-step10-4-prod-canary-flag-on-run1.log`](gate-step10-4-prod-canary-flag-on-run1.log), [`gate-step10-4-prod-canary-flag-on-run2.log`](gate-step10-4-prod-canary-flag-on-run2.log) (beide automatisch gesichert, bevor der naechste Lauf den Pod ersetzte), Zustand nach `Stalled`: [`helmrelease-step10-4-prod-stalled.txt`](helmrelease-step10-4-prod-stalled.txt) (Conditions, `helm history`, Pods, Events).
+
+Befund:
+
+- Diesmal faengt **das SLO** den Fehler, nicht ein Timeout wie in Schritt 8. Gleicher Mechanismus: Gate rot → Rollback → 1 Retry → Rollback → `Stalled`. Dauer vom Upgrade bis `Stalled`: ca. 2,5 min.
+- Der Abbruch kommt nach nur 14–16 gemessenen Requests. Das reicht, weil schon p50 (ca. 23 ms) ueber der Schwelle liegt. Die Werte liegen im erwarteten Bereich (30–51 ms aus 10.2/10.3).
+- Rollback heisst: die Werte von Revision 12 (Flag aus). Das Image `v4x` ist in allen Revisionen gleich.
+- `Stalled` bleibt bestehen, bis ein neuer Commit die HelmRelease aendert. Git sagt weiter `"true"`, der Cluster laeuft `"false"`. Aufloesen: 10.5 (Entscheidung), z. B. Revert von `984e1a8`.
+
 
 ## Logs und Status spaeter nachsehen
 
