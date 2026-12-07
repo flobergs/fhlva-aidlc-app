@@ -53,10 +53,12 @@ spec:
       image:
         tag: v5
       canary:
-        enabled: false
-        tag: v5
+        enabled: true
+        tag: v6
         replicas: 1
-        env: {}
+        env:
+          FEATURE_LIVE_WARNINGS: "true"
+          LIVE_WARNINGS_CACHE_SECONDS: "30"
     statistics-service:
       image:
         tag: v2

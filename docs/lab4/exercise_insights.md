@@ -449,6 +449,12 @@ Befund:
 
 **Bewertung, kritischer Punkt (wichtig fuer die Abgabe):** Der gruene Gate belegt vor allem, dass der Cache **das Lastprofil des Gates** guenstig macht: 5 Testnutzer fragen ihre Warnungen etwa alle 2,5 s ab, fast jeder Abruf trifft den Cache. Echte Nutzer rufen ihre Warnungen selten auf; fuer sie ist fast jeder Abruf der erste seit 30 s und bleibt so langsam wie bei `v5` (ca. 17–40 ms). Der Gate wird gruen, das Nutzererlebnis aendert sich kaum. Lehre: Ein Lasttest muss das echte Nutzungsmuster abbilden (Abrufhaeufigkeit je Nutzer, Zahl der Nutzer), sonst misst er die Optimierung statt der Nutzererfahrung. **Nachhaltige Loesung:** die Bewertung aus dem Lese-Pfad nehmen, z. B. ereignisgesteuert beim Eintragen eines Biers (beer-tracking-service meldet „neuer Eintrag fuer Nutzer X“, notification bewertet dann genau diesen Nutzer). Dann sind Warnungen sofort aktuell und `GET /notifications/warnings` liest nur noch. Das braucht eine Schnittstelle zwischen zwei Services (Aufruf oder Nachricht) und ist deshalb nicht Teil dieser Uebung.
 
+### 10.6 `v6` nach prod: Canary, dann Promote (2026-12-07)
+
+Vorgehen wie in Schritt 7 und 9: zuerst Canary `v6` mit Flag und Cache nur im Canary (`canary.env`), Gate testet nur den Canary gegen das SLO 30 ms; bei gruen Promote (stabil `v6` mit Flag und Cache in `env`, Canary aus).
+
+Canary: _folgt._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |
