@@ -379,6 +379,14 @@ Befund:
 - Staging ist jetzt `Stalled`: Git sagt `v5`, der Cluster laeuft `v4x`. prod ist unveraendert `Stalled` aus 10.4 (Canary `v4x` ohne Flag).
 
 
+### 10.5 Runde 2: „Ship the code, not the feature“ (2026-12-07)
+
+**Entscheidung (Team):** `v5` ausliefern, Flag aus. Begruendung: Die Optimierung (2 statt 7 Aufrufe) reicht nicht fuer das SLO (p95 < 25 ms); weiter lockern wuerde das SLO unwirksam machen (die 7-Aufruf-Version laege dann darunter). Nutzer bekommen den neuen Code, das Feature wartet, bis es schnell genug ist (Kandidat fuer 10.6: Neubewertung pro Nutzer nur alle N Sekunden). Beide `Stalled`-Zustaende werden damit aufgeloest.
+
+Plan: erst staging (`image.tag: v5`, `FEATURE_LIVE_WARNINGS: "false"`), bei gruenem Gate prod promoten (`image.tag: v5`, `canary.enabled: false`, Flag aus).
+
+Ergebnis staging: _folgt._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |
