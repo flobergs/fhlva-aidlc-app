@@ -146,6 +146,7 @@ export function setup() {
     // with warm statistics caches instead of the first-access refresh path.
     for (let e = 0; e < SEED_ENTRIES; e++) createEntry(token, 'setup_create', setupTag);
     http.get(`${URLS.statistics}/statistics/me`, params('setup_statistics', token, setupTag));
+    http.get(`${URLS.notifications}/notifications/warnings`, params('setup_notifications_list', token, setupTag));
     users.push({ email, token, exp: expiry(token) });
   }
   return { runId, runName, users };
