@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen | staging 4–7 (2026-12-07) |
+| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen; 10.3 (`7fb6ebf`): prod Canary mit Flag, Gate (nur Canary) p95 39,3 ms, gruen | staging 4–7, prod 11 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -245,7 +245,22 @@ Aenderung prod: `test.enable: true` (Gate an), `health-notification-service.cana
 
 **Vorhersage (vor dem Push festgehalten):** Auch hier sollte der k6-Gate, der nur den Canary testet, wesentlich langsamer messen. Von aussen (k6-Job ueber beide Tracks) sollte sich eine Mischung aus ca. 50 % stabilen (schnellen) und 50 % Canary-Werten (langsamen) ergeben.
 
-Ergebnis: _folgt nach Gate-Lauf und k6-Job._
+Ergebnis Gate: Commit `7fb6ebf`, Flux-Abgleich 14:52 UTC, prod-Revision 11, Canary-Pod `…canary-56cdb7d67-9g8lf` (`v4x`, Flag an), Gate 14:52:37 UTC `Succeeded`, HelmRelease `READY True`. Der Gate-Pod hatte `NOTIFICATIONS_URL=http://beer-tracker-health-notification-service-canary:8083`, hat also **nur den Canary** gemessen. Der alte Gate-Pod aus Schritt 8 wurde dabei ersetzt (Log war schon gesichert).
+
+Gate-Log gesichert: [`gate-step10-3-prod-canary-v4x.log`](gate-step10-3-prod-canary-v4x.log).
+
+| Lauf | Schritt | Requests | p50 | p95 | p99 | max | Fehler |
+|---|---|---|---|---|---|---|---|
+| 10.2 staging, Flag an | `notifications_list` | 121 | 21,66 ms | 50,76 ms | 60,81 ms | 72,31 ms | 0 % |
+| 10.3 prod-Gate, nur Canary | `notifications_list` | 120 | **29,22 ms** | **39,32 ms** | 46,06 ms | 49,87 ms | 0 % |
+| 10.3 prod-Gate, nur Canary | `notifications_acknowledge` | 120 | 7,28 ms | 10,95 ms | 16,03 ms | 22,66 ms | 0 % |
+
+Gesamt: `http_req_failed` 0,00 % (0 von 786), Checks 761/761. Gate gruen, weil 39 ms weit unter 500 ms liegt.
+
+Befund Gate: **Vorhersage fuer den Canary bestaetigt.** Der Canary misst `notifications_list` p50 29 ms statt ca. 6 ms ohne Flag. Die Groessenordnung passt zu staging (p95 39–51 ms), Einzellaeufe streuen.
+
+Ergebnis k6-Job (beide Tracks): _folgt._
+
 
 ## Logs und Status spaeter nachsehen
 
