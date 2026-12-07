@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–10 inkl. 10.6 sind erledigt (2026-12-07): staging (Rev. 13) und prod (Rev. 20) laufen `health-notification-service:v6` mit `FEATURE_LIVE_WARNINGS: "true"` und `LIVE_WARNINGS_CACHE_SECONDS: "30"`, `statistics-service:v2`; beide HelmReleases `READY True`. SLO `notifications_list` p95 < 30 ms (`load/slo.json`). Offen: A3 (Abgabeformat). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
+Lab 4 Schritte 1–10 inkl. 10.6 sind erledigt (2026-12-07): staging (Rev. 13) und prod (Rev. 21) laufen `health-notification-service:v6` mit `FEATURE_LIVE_WARNINGS: "true"` und `LIVE_WARNINGS_CACHE_SECONDS: "30"`, `statistics-service:v2`; beide HelmReleases `READY True`. SLO `notifications_list` p95 < 30 ms (`load/slo.json`). Offen: A3 (Abgabeformat). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
 
 - Herunterfahren: `minikube stop`, dann VS Code schliessen. Optional Podman Desktop beenden oder `wsl --shutdown`.
 - Fortsetzen: Podman Desktop starten, VS Code oeffnen, „Reopen in Container“ (nicht Rebuild), dann im Devcontainer:
