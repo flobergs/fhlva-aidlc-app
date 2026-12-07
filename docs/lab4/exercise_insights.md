@@ -12,6 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
+| 10 Eigenes SLO brechen | `e50806d` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Baseline `notifications_list` p95 4,6–9,1 ms | staging 4 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -164,7 +165,22 @@ Aus dem Gate-Lauf von Schritt 6 ([`gate-step6-staging-v2.log`](gate-step6-stagin
 
 Befund: `notifications_acknowledge` wird im Gate **nie** aufgerufen. `load/script.js` quittiert nur eine **aktive** Warnung. Warnungen entstehen ohne Flag erst durch den Scheduler (alle 5 min), ein 1-min-Gate mit frischen Testnutzern sieht also keine. Das SLO `successfull-acknowledge-rate` ist im Gate damit derzeit **nicht wirksam getestet**.
 
-Die zweite Baseline-Messung kommt aus dem Gate von 10.1 (`v4`, Flag aus).
+### 10.1 Deploy `v4` nach staging, Flag aus (2026-12-07)
+
+Commit `e50806d` (staging `health-notification-service.image.tag: v4`, kein `env`). `v4` hat dieselbe Image-ID wie `latest` (Podman-Cache, Code unveraendert), der Build dauerte Sekunden. Ergebnis: staging-Revision 4, neuer Pod `…69bdc6c7bb-fz78h` mit `v4`, Gate um 10:32 UTC `Succeeded`, HelmRelease `Helm test succeeded … v4`. Fuer Nutzer aendert sich nichts: **Deploy ≠ Release**.
+
+Gate-Log gesichert: [`gate-step10-1-staging-v4.log`](gate-step10-1-staging-v4.log).
+
+| Lauf | `notifications_list` Requests | p50 | p95 | p99 | max | Fehler gesamt | `notifications_acknowledge` |
+|---|---|---|---|---|---|---|---|
+| Schritt 6 (`latest`, Flag aus) | 121 | 3 ms | 4,64 ms | 7,6 ms | 86,6 ms | 0 % (0/659) | 0 Requests |
+| 10.1 (`v4`, Flag aus) | 121 | 6,21 ms | **9,13 ms** | 14,19 ms | 237,7 ms | 0 % (0/663) | 0 Requests |
+
+Befund: **Gleicher Code, aber p95 doppelt so hoch.** Wahrscheinliche Ursache: Der Gate lief ca. 1 min nach dem Start des neuen Pods. Die JVM ist da noch nicht aufgewaermt (JIT-Kompilierung, Connection-Pools), das zeigt auch der Ausreisser `max` = 238 ms. Dazu kommt der frisch neu gestartete Cluster. Folgerungen:
+
+- Die Baseline ist eine **Spanne von ca. 5–9 ms**, kein fester Wert. Einzelne Gate-Laeufe (1 min, 121 Requests) streuen.
+- Eine verschaerfte p95-Schwelle in 10.4 muss deutlich ueber dieser Streuung liegen, sonst wird der Gate auch ohne Feature rot (Fehlalarm). Sie muss zugleich unter dem Wert mit Flag liegen. Den Wert mit Flag misst 10.2.
+- Ein Gate direkt nach dem Pod-Start misst immer einen „kalten“ Service. Das betrifft auch die Messung mit Flag.
 
 ## Logs und Status spaeter nachsehen
 
