@@ -212,6 +212,14 @@ Befund:
 - `p95` streut weiterhin zwischen Laeufen (`v5` 11,9 ms vs. `v4x` 7,6 ms bei gleichem Code). Arbeitswert fuer die Baseline: **ca. 5–12 ms**, `v4x` = 7,6 ms als Referenz fuer 10.2.
 - Folge fuer 10.2: Mit Flag ruft auch der `setup()`-Aufruf die Live-Bewertung auf. Er kann also schon vor der Messung Warnungen erzeugen. Das kann `notifications_acknowledge` erstmals Requests bescheren und macht die Werte nicht 1:1 mit der Vorgabe (8 → 31 ms, ohne Fix) vergleichbar.
 
+### 10.2 Flag in staging einschalten (2026-12-07)
+
+Aenderung: staging `health-notification-service.env.FEATURE_LIVE_WARNINGS: "true"`, Tag bleibt `v4x` (gleiches Image wie die Baseline, nur das Flag aendert sich).
+
+**Vorhersage (vor dem Push festgehalten):** Mit dem frischen Laden der Warnungen statt der Rueckgabe eines (vom Scheduler) vorberechneten Wertes sollten die `GET /notifications/warnings`-Abfragen (`notifications_list`) eine hoehere Laufzeit haben.
+
+Ergebnis: _folgt nach dem Gate-Lauf._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |
