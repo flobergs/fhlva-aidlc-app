@@ -385,7 +385,11 @@ Befund:
 
 Plan: erst staging (`image.tag: v5`, `FEATURE_LIVE_WARNINGS: "false"`), bei gruenem Gate prod promoten (`image.tag: v5`, `canary.enabled: false`, Flag aus).
 
-Ergebnis staging: _folgt._
+Ergebnis staging: Commit `e02a943`, staging-Revision 12, Pod `…96c5ddddf-zjk2f` (`v5`, Log `Feature LIVE_WARNINGS off`), Gate 16:58:59 UTC `Succeeded`, `Stalled` aufgeloest, `READY True`. `notifications_list` p50 5,91 ms, p95 **7,98 ms** ✓ `p(95)<25`, p99 10,65 ms, max 10,98 ms; 0 von 665 fehlgeschlagen; `notifications_acknowledge` 0 Requests. Log: [`gate-step10-5-staging-v5-flag-off-run1.log`](gate-step10-5-staging-v5-flag-off-run1.log). Der neue Code ohne Flag ist so schnell wie `v4x` ohne Flag (10.1b: p95 7,61 ms).
+
+prod-Promote: `image.tag: v5`, `canary.enabled: false` (`canary.tag: v5`, `env: {}`), Gate bleibt an (`test.enable: true`), damit auch der Promote geprueft wird.
+
+Ergebnis prod: _folgt._
 
 ## Logs und Status spaeter nachsehen
 
