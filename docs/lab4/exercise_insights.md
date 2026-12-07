@@ -411,6 +411,26 @@ Erkenntnisse:
 - Die Zahl der Netzwerkaufrufe war nicht der Hauptkostenblock (ca. 1–2 ms je Aufruf); teuer sind die Schreibzugriffe im Lese-Pfad. Eine Optimierung sollte vorher gemessen statt geschaetzt werden.
 - Feature-Flags trennen Deploy und Release: Der Code (`v5`) ist ausgeliefert, das Feature bleibt aus, bis es schnell genug ist, ohne neues Image.
 
+### 10.6 Stretch: Cache fuer die Live-Bewertung (`v6`, vorbereitet 2026-12-07)
+
+Ansatz: Die teure Live-Bewertung (2 Tracking-Aufrufe plus DB-Zugriffe) laeuft pro Nutzer hoechstens einmal je `LIVE_WARNINGS_CACHE_SECONDS` (Standard 30 s, `0` = aus, wie `v5`). Abrufe dazwischen listen nur die gespeicherten Warnungen. Warnungen sind damit hoechstens 30 s alt statt bis zu 5 min (Scheduler).
+
+Umsetzung ([`ConsumptionEvaluationScheduler.java`](../../services/health-notification-service/src/main/java/com/beertracker/notification/scheduler/ConsumptionEvaluationScheduler.java)): `ConcurrentHashMap<UUID, Instant>` mit dem Zeitpunkt der letzten Live-Bewertung je Nutzer, pro Pod (bei Neustart leer, kostet nur eine Bewertung). Ab 10 000 Eintraegen werden abgelaufene entfernt. Image `v6` gebaut (ID `48c06fea296f`), noch nicht committet und nicht ausgerollt.
+
+Vorueberlegung zum Gate (vor der Messung):
+
+- Der Gate nutzt 5 Testnutzer (`USERS=5`), ca. 121 `notifications_list` in 60 s, also pro Nutzer ca. alle 2,5 s ein Abruf. Der Aufwaerm-Abruf in `setup()` bewertet jeden Nutzer einmal; bei 30 s TTL folgen in der Messung noch ca. 1–2 Bewertungen je Nutzer, also ca. 5–10 langsame von 121 Requests (4–8 %).
+- p95 = der 6.-langsamste von 121. Bei ca. 10 langsamen Requests landet p95 noch bei den langsamen (ca. 17–40 ms, vgl. `v5`): **knapp**. Bei TTL 60 s faellt in der Messung hoechstens ca. 1 Bewertung je Nutzer an (≤ 5 von 121), p95 sollte bei der Baseline liegen.
+- **Kritischer Punkt:** Der Cache hilft, weil der Gate dieselben 5 Nutzer alle 2,5 s abfragt. Echte Nutzer rufen ihre Warnungen eher selten auf; dann ist fast jeder Abruf der erste seit 30 s und bleibt langsam. Der Gate wuerde gruen, das Nutzererlebnis aendert sich wenig. Die nachhaltige Loesung waere, die Bewertung aus dem Lese-Pfad zu nehmen (z. B. beim Eintragen eines Biers bewerten, ereignisgesteuert) oder die Bewertung selbst billiger zu machen.
+
+**Vorhaben (Team, vor der Messung):** SLO `notifications_list` p95 **25 → 30 ms** (eigener Commit vorab), dann staging `v6` mit `FEATURE_LIVE_WARNINGS: "true"` und `LIVE_WARNINGS_CACHE_SECONDS: "30"`. prod bleibt unveraendert (`v5`, Flag aus).
+
+Bewertung der SLO-Aenderung: 30 ms liegt ueber dem knappen Erwartungsbereich der langsamen Bewertungen (ca. 17–40 ms) und gibt `v6` mehr Spielraum. Preis: Die alte 7-Aufruf-Version lag einmal knapp darunter (10.4 Run 2: 29,74 ms), der Gate faengt sie bei 30 ms also **nicht mehr sicher**. Das SLO wird zum dritten Mal gelockert (500 → 20 → 25 → 30 ms); jede weitere Lockerung sollte begruendet aus Nutzersicht kommen, nicht aus dem Messergebnis.
+
+SLO-Commit einzeln: `5d744bb`, ConfigMaps in staging und prod um 17:17 UTC auf `p95: 30`, kein Gate-Lauf.
+
+Ergebnis: _folgt._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |

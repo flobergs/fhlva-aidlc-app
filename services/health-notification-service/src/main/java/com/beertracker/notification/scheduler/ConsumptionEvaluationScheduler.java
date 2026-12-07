@@ -14,12 +14,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class ConsumptionEvaluationScheduler {
@@ -35,6 +38,16 @@ public class ConsumptionEvaluationScheduler {
 
     @Value("${app.tracking.internalApiKey}")
     private String internalApiKey;
+
+    /**
+     * Lab 4 step 10.6: minimum age of a live evaluation before the next one (per user and pod).
+     * 0 disables the cache (every warnings request evaluates live, as in v5).
+     */
+    @Value("${LIVE_WARNINGS_CACHE_SECONDS:30}")
+    private long liveCacheSeconds;
+
+    /** Last live evaluation per user (this pod only; lost on restart, which only costs one evaluation). */
+    private final Map<UUID, Instant> lastLiveEvaluation = new ConcurrentHashMap<>();
 
     public ConsumptionEvaluationScheduler(
             WarningRepository warningRepository,
@@ -142,12 +155,25 @@ public class ConsumptionEvaluationScheduler {
 
     /**
      * Live evaluation for one user, used by FEATURE_LIVE_WARNINGS on every warnings request.
-     * Lab 4 step 10.5 ("make it faster"): instead of one tracking call per day for the last 7 days
-     * (7 calls), it reuses the scheduler's evaluation with 2 range calls: today (daily) and
-     * today-6..today (weekly). Same daily/weekly values, 5 fewer round trips per request.
-     * Warnings are still written on the read path.
+     * Lab 4 step 10.5 ("make it faster"): 2 range calls (today, today-6..today) instead of one call
+     * per day (7 calls), by reusing the scheduler's evaluation.
+     * Lab 4 step 10.6: the evaluation (2 tracking calls plus database reads/writes) runs at most once
+     * per LIVE_WARNINGS_CACHE_SECONDS per user; requests in between only list the stored warnings.
+     * Warnings are therefore at most that old instead of up to 5 minutes (scheduler).
      */
     public void evaluateUserLive(UUID userId) {
+        Instant now = Instant.now();
+        if (liveCacheSeconds > 0) {
+            Instant last = lastLiveEvaluation.get(userId);
+            if (last != null && Duration.between(last, now).getSeconds() < liveCacheSeconds) {
+                return;
+            }
+            lastLiveEvaluation.put(userId, now);
+            if (lastLiveEvaluation.size() > 10_000) {
+                Instant cutoff = now.minusSeconds(liveCacheSeconds);
+                lastLiveEvaluation.values().removeIf(t -> t.isBefore(cutoff));
+            }
+        }
         evaluateUser(userId);
     }
 
