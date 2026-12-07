@@ -239,6 +239,14 @@ Befund:
 - Mehr Requests gesamt (781 statt 662) durch die Quittierungen.
 
 
+### 10.3 Canary in prod mit Flag (2026-12-07)
+
+Aenderung prod: `test.enable: true` (Gate an), `health-notification-service.canary`: `enabled: true`, `tag: v4x`, `replicas: 1`, `env.FEATURE_LIVE_WARNINGS: "true"`. Stabil bleibt `latest` ohne Flag. Traffic stabil : Canary ca. 1 : 1.
+
+**Vorhersage (vor dem Push festgehalten):** Auch hier sollte der k6-Gate, der nur den Canary testet, wesentlich langsamer messen. Von aussen (k6-Job ueber beide Tracks) sollte sich eine Mischung aus ca. 50 % stabilen (schnellen) und 50 % Canary-Werten (langsamen) ergeben.
+
+Ergebnis: _folgt nach Gate-Lauf und k6-Job._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |
