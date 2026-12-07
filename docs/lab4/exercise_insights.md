@@ -336,6 +336,30 @@ Befund:
 - `Stalled` bleibt bestehen, bis ein neuer Commit die HelmRelease aendert. Git sagt weiter `"true"`, der Cluster laeuft `"false"`. Aufloesen: 10.5 (Entscheidung), z. B. Revert von `984e1a8`.
 
 
+### 10.5 Entscheidung: „Make it faster“ (2026-12-07)
+
+**Entscheidung und Begruendung (Team, vor dem Push festgehalten):** Wir wollen das Feature, dass die aktuellen Warnungen zurueckgegeben werden. Durch die Laufzeitoptimierung sollen nun auch die SLOs erfuellt werden. Das SLO (p95 < 20 ms) bleibt also unveraendert.
+
+Optimierung (`v5`, [`ConsumptionEvaluationScheduler.java`](../../services/health-notification-service/src/main/java/com/beertracker/notification/scheduler/ConsumptionEvaluationScheduler.java)): `evaluateUserLive` ruft statt 7 Einzeltags-Abfragen die Scheduler-Bewertung `evaluateUser` auf, also **2 Aufrufe** an `/internal/tracking/summary`: heute (Tageswert) und heute-6 bis heute (Wochenwert). Gleiche Ergebnisse, 5 Netzwerk-Rundreisen weniger pro Request; die DB-Schreibzugriffe im Lese-Pfad bleiben. Exakt 1 Aufruf haette einen neuen Endpunkt mit Tageswerten im beer-tracking-service gebraucht (zwei Services, Reihenfolge beim Ausrollen); bewusst nicht gewaehlt.
+
+Erwartung: Mit 7 Aufrufen p95 ca. 30–50 ms, ohne Flag ca. 8 ms, also grob 3–6 ms je Aufruf. Mit 2 Aufrufen ca. **12–20 ms**, knapp an der Schwelle.
+
+Build: `./scripts/build-images.sh v5 health-notification-service`, neue Image-ID `13596cdb46aa`. Panne dabei: `minikube image rm …:v5` (um den alten `v5` aus 10.1b loszuwerden) entfernte das Image per ID, und damit auch `latest`, `v4` und `v4x` (gleiche ID `06d3c1e03863`). Aus Podman zurueckgeladen, bevor ein Pod neu starten musste (Details: `helm_insights.md`, Befehlstabelle).
+
+**SLO-Anpassung (Team):** `notifications_list` p95 **20 → 25 ms** in `load/slo.json`. Begruendung (`_comment`): Das Feature „aktuelle Warnungen zurueckgeben“ darf etwas kosten. Bewertung:
+
+- 25 ms liegt noch **unter allen** bisherigen p95-Werten der langsamen 7-Aufruf-Version (50,8 / 39,3 / 34,96 / 29,74 ms). Der Gate haette diese also weiterhin gefangen, mit knapper Reserve zum besten Lauf (29,74 ms, ca. 19 %).
+- 30 ms (erster Vorschlag) haette das nicht geleistet: Run 2 aus 10.4 (29,74 ms) waere gruen gewesen.
+- 25 ms liegt ca. 2-fach ueber der Streuung ohne Flag (hoechstens ca. 12 ms) und gibt `v5` (erwartet 12–20 ms) etwas Luft.
+- Folge fuer die Aussage: Ein gruener Gate fuer `v5` zeigt „schnell genug fuer 25 ms“; ob `v5` auch 20 ms schafft, steht im Gate-Log (p95-Wert).
+- Kombination zweier Optionen aus der Vorgabe (schneller machen + SLO anpassen); die SLO-Aenderung ist eine bewusste, begruendete Entscheidung, keine Anpassung an ein schlechtes Messergebnis (sie erfolgt vor der Messung).
+
+SLO-Commit **einzeln** gepusht: `45a1900` (nur `load/slo.json`). Um 16:44 UTC zeigten die ConfigMaps `k6-scripts` in staging und prod `p95: 25`, alle drei Flux-Kustomizations auf `45a1900`; kein Gate-Lauf (staging blieb Revision 7, prod `Stalled` auf Revision 16). Erst danach der Release-Commit, damit der Gate sicher mit 25 ms laeuft (ConfigMap und HelmRelease gleichen verschiedene Flux-Kustomizations ab).
+
+Plan: staging `image.tag: v5` (Flag an), Gate gegen 25 ms; bei gruen prod `canary.tag: v5` (loest `Stalled` auf).
+
+Ergebnis staging: _folgt._
+
 ## Logs und Status spaeter nachsehen
 
 | Was | Befehl | Haltbarkeit |

@@ -216,6 +216,7 @@ Traffic-Anteil ≈ `canary.replicas : replicaCount` (1 : 1 ≈ 50 %). Nur ungefa
 | `minikube image ls \| grep <svc>` | Welche Images (Tags) liegen im Node? |
 | `minikube ssh -- sudo crictl images` | derselbe Speicher (containerd im Node), aber direkt im Node mit dem Kubernetes-Standardwerkzeug `crictl`: zeigt zusaetzlich Image-ID und Groesse, also das, was der kubelet sieht |
 | `./scripts/build-images.sh <tag> <svc>` | mit Podman bauen, als `docker.io/library/<svc>:<tag>` in minikube laden (`podman build` → `podman save` → `minikube image load`). Aendert am Cluster nichts |
+| `minikube image rm <name>:<tag>` | **Vorsicht:** entfernt das **Image** (per ID), nicht nur den Tag. Zeigen mehrere Tags auf dieselbe ID (z. B. `latest`, `v4`, `v4x`, alter `v5` bei unveraendertem Code), sind danach alle weg. Laufende Pods laufen weiter, aber Neustart oder Rollback scheitern mit `ErrImageNeverPull` (`pullPolicy: Never`). Passiert 2026-12-07 in 10.5; repariert mit `podman save -o x.tar <img>:latest <img>:v4 <img>:v4x` + `minikube image load x.tar`. Vorher pruefen: `minikube ssh -- sudo crictl images \| grep <svc>` (gleiche IMAGE ID?) |
 | `podman images \| grep <svc>` | Images im Podman-Speicher des Devcontainers (gleiche Image-ID = identischer Inhalt) |
 
 **`minikube image ls` vs. `crictl images` im Detail.** Es gibt nur **einen** Image-Speicher: containerd im Node (`/var/lib/containerd`, Namespace `k8s.io`).
