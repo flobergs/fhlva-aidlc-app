@@ -1,0 +1,277 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/script.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 20 max VUs, 1m30s max duration (incl. graceful stop):
+              * gate: 2.00 iterations/s for 1m0s (maxVUs: 5-20, exec: visit, gracefulStop: 30s)
+
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+Run    [ 100% ] setup()
+gate   [   0% ]
+
+running (0m09.0s), 00/05 VUs, 1 complete and 0 interrupted iterations
+gate   [   0% ] 00/05 VUs  0m00.1s/1m0s  2.00 iters/s
+
+running (0m10.0s), 00/05 VUs, 3 complete and 0 interrupted iterations
+gate   [   2% ] 00/05 VUs  0m01.1s/1m0s  2.00 iters/s
+
+running (0m11.0s), 00/05 VUs, 5 complete and 0 interrupted iterations
+gate   [   3% ] 00/05 VUs  0m02.1s/1m0s  2.00 iters/s
+
+running (0m12.0s), 00/05 VUs, 7 complete and 0 interrupted iterations
+gate   [   5% ] 00/05 VUs  0m03.1s/1m0s  2.00 iters/s
+
+running (0m13.0s), 00/05 VUs, 9 complete and 0 interrupted iterations
+gate   [   7% ] 00/05 VUs  0m04.1s/1m0s  2.00 iters/s
+
+running (0m14.0s), 00/05 VUs, 11 complete and 0 interrupted iterations
+gate   [   8% ] 00/05 VUs  0m05.1s/1m0s  2.00 iters/s
+
+running (0m15.0s), 00/05 VUs, 13 complete and 0 interrupted iterations
+gate   [  10% ] 00/05 VUs  0m06.1s/1m0s  2.00 iters/s
+
+running (0m16.0s), 00/05 VUs, 15 complete and 0 interrupted iterations
+gate   [  12% ] 00/05 VUs  0m07.1s/1m0s  2.00 iters/s
+
+running (0m17.0s), 00/05 VUs, 17 complete and 0 interrupted iterations
+gate   [  13% ] 00/05 VUs  0m08.1s/1m0s  2.00 iters/s
+
+running (0m18.0s), 00/05 VUs, 19 complete and 0 interrupted iterations
+gate   [  15% ] 00/05 VUs  0m09.1s/1m0s  2.00 iters/s
+
+running (0m19.0s), 00/05 VUs, 21 complete and 0 interrupted iterations
+gate   [  17% ] 00/05 VUs  0m10.1s/1m0s  2.00 iters/s
+
+running (0m20.0s), 00/05 VUs, 23 complete and 0 interrupted iterations
+gate   [  18% ] 00/05 VUs  0m11.1s/1m0s  2.00 iters/s
+
+running (0m21.0s), 00/05 VUs, 25 complete and 0 interrupted iterations
+gate   [  20% ] 00/05 VUs  0m12.1s/1m0s  2.00 iters/s
+
+running (0m22.0s), 00/05 VUs, 27 complete and 0 interrupted iterations
+gate   [  22% ] 00/05 VUs  0m13.1s/1m0s  2.00 iters/s
+
+running (0m23.0s), 00/05 VUs, 29 complete and 0 interrupted iterations
+gate   [  23% ] 00/05 VUs  0m14.1s/1m0s  2.00 iters/s
+
+running (0m24.0s), 00/05 VUs, 31 complete and 0 interrupted iterations
+gate   [  25% ] 00/05 VUs  0m15.1s/1m0s  2.00 iters/s
+
+running (0m25.0s), 00/05 VUs, 33 complete and 0 interrupted iterations
+gate   [  27% ] 00/05 VUs  0m16.1s/1m0s  2.00 iters/s
+
+running (0m26.0s), 00/05 VUs, 35 complete and 0 interrupted iterations
+gate   [  28% ] 00/05 VUs  0m17.1s/1m0s  2.00 iters/s
+
+running (0m27.0s), 00/05 VUs, 37 complete and 0 interrupted iterations
+gate   [  30% ] 00/05 VUs  0m18.1s/1m0s  2.00 iters/s
+
+running (0m28.0s), 00/05 VUs, 39 complete and 0 interrupted iterations
+gate   [  32% ] 00/05 VUs  0m19.1s/1m0s  2.00 iters/s
+
+running (0m29.0s), 00/05 VUs, 41 complete and 0 interrupted iterations
+gate   [  33% ] 00/05 VUs  0m20.1s/1m0s  2.00 iters/s
+
+running (0m30.0s), 00/05 VUs, 43 complete and 0 interrupted iterations
+gate   [  35% ] 00/05 VUs  0m21.1s/1m0s  2.00 iters/s
+
+running (0m31.0s), 00/05 VUs, 45 complete and 0 interrupted iterations
+gate   [  37% ] 00/05 VUs  0m22.1s/1m0s  2.00 iters/s
+
+running (0m32.0s), 00/05 VUs, 47 complete and 0 interrupted iterations
+gate   [  38% ] 00/05 VUs  0m23.1s/1m0s  2.00 iters/s
+
+running (0m33.0s), 00/05 VUs, 49 complete and 0 interrupted iterations
+gate   [  40% ] 00/05 VUs  0m24.1s/1m0s  2.00 iters/s
+
+running (0m34.0s), 00/05 VUs, 51 complete and 0 interrupted iterations
+gate   [  42% ] 00/05 VUs  0m25.1s/1m0s  2.00 iters/s
+
+running (0m35.0s), 00/05 VUs, 53 complete and 0 interrupted iterations
+gate   [  43% ] 00/05 VUs  0m26.1s/1m0s  2.00 iters/s
+
+running (0m36.0s), 00/05 VUs, 55 complete and 0 interrupted iterations
+gate   [  45% ] 00/05 VUs  0m27.1s/1m0s  2.00 iters/s
+
+running (0m37.0s), 00/05 VUs, 57 complete and 0 interrupted iterations
+gate   [  47% ] 00/05 VUs  0m28.1s/1m0s  2.00 iters/s
+
+running (0m38.0s), 00/05 VUs, 59 complete and 0 interrupted iterations
+gate   [  48% ] 00/05 VUs  0m29.1s/1m0s  2.00 iters/s
+
+running (0m39.0s), 00/05 VUs, 61 complete and 0 interrupted iterations
+gate   [  50% ] 00/05 VUs  0m30.1s/1m0s  2.00 iters/s
+
+running (0m40.0s), 00/05 VUs, 63 complete and 0 interrupted iterations
+gate   [  52% ] 00/05 VUs  0m31.1s/1m0s  2.00 iters/s
+
+running (0m41.0s), 00/05 VUs, 65 complete and 0 interrupted iterations
+gate   [  53% ] 00/05 VUs  0m32.1s/1m0s  2.00 iters/s
+
+running (0m42.0s), 00/05 VUs, 67 complete and 0 interrupted iterations
+gate   [  55% ] 00/05 VUs  0m33.1s/1m0s  2.00 iters/s
+
+running (0m43.0s), 00/05 VUs, 69 complete and 0 interrupted iterations
+gate   [  57% ] 00/05 VUs  0m34.1s/1m0s  2.00 iters/s
+
+running (0m44.0s), 00/05 VUs, 71 complete and 0 interrupted iterations
+gate   [  58% ] 00/05 VUs  0m35.1s/1m0s  2.00 iters/s
+
+running (0m45.0s), 00/05 VUs, 73 complete and 0 interrupted iterations
+gate   [  60% ] 00/05 VUs  0m36.1s/1m0s  2.00 iters/s
+
+running (0m46.0s), 00/05 VUs, 75 complete and 0 interrupted iterations
+gate   [  62% ] 00/05 VUs  0m37.1s/1m0s  2.00 iters/s
+
+running (0m47.0s), 00/05 VUs, 77 complete and 0 interrupted iterations
+gate   [  63% ] 00/05 VUs  0m38.1s/1m0s  2.00 iters/s
+
+running (0m48.0s), 00/05 VUs, 79 complete and 0 interrupted iterations
+gate   [  65% ] 00/05 VUs  0m39.1s/1m0s  2.00 iters/s
+
+running (0m49.0s), 00/05 VUs, 81 complete and 0 interrupted iterations
+gate   [  67% ] 00/05 VUs  0m40.1s/1m0s  2.00 iters/s
+
+running (0m50.0s), 00/05 VUs, 83 complete and 0 interrupted iterations
+gate   [  68% ] 00/05 VUs  0m41.1s/1m0s  2.00 iters/s
+
+running (0m51.0s), 00/05 VUs, 85 complete and 0 interrupted iterations
+gate   [  70% ] 00/05 VUs  0m42.1s/1m0s  2.00 iters/s
+
+running (0m52.0s), 00/05 VUs, 87 complete and 0 interrupted iterations
+gate   [  72% ] 00/05 VUs  0m43.1s/1m0s  2.00 iters/s
+
+running (0m53.0s), 00/05 VUs, 89 complete and 0 interrupted iterations
+gate   [  73% ] 00/05 VUs  0m44.1s/1m0s  2.00 iters/s
+
+running (0m54.0s), 00/05 VUs, 91 complete and 0 interrupted iterations
+gate   [  75% ] 00/05 VUs  0m45.1s/1m0s  2.00 iters/s
+
+running (0m55.0s), 00/05 VUs, 93 complete and 0 interrupted iterations
+gate   [  77% ] 00/05 VUs  0m46.1s/1m0s  2.00 iters/s
+
+running (0m56.0s), 00/05 VUs, 95 complete and 0 interrupted iterations
+gate   [  78% ] 00/05 VUs  0m47.1s/1m0s  2.00 iters/s
+
+running (0m57.0s), 00/05 VUs, 97 complete and 0 interrupted iterations
+gate   [  80% ] 00/05 VUs  0m48.1s/1m0s  2.00 iters/s
+
+running (0m58.0s), 00/05 VUs, 99 complete and 0 interrupted iterations
+gate   [  82% ] 00/05 VUs  0m49.1s/1m0s  2.00 iters/s
+
+running (0m59.0s), 00/05 VUs, 101 complete and 0 interrupted iterations
+gate   [  83% ] 00/05 VUs  0m50.1s/1m0s  2.00 iters/s
+
+running (1m00.0s), 00/05 VUs, 103 complete and 0 interrupted iterations
+gate   [  85% ] 00/05 VUs  0m51.1s/1m0s  2.00 iters/s
+
+running (1m01.0s), 00/05 VUs, 105 complete and 0 interrupted iterations
+gate   [  87% ] 00/05 VUs  0m52.1s/1m0s  2.00 iters/s
+
+running (1m02.0s), 00/05 VUs, 107 complete and 0 interrupted iterations
+gate   [  88% ] 00/05 VUs  0m53.1s/1m0s  2.00 iters/s
+
+running (1m03.0s), 00/05 VUs, 109 complete and 0 interrupted iterations
+gate   [  90% ] 00/05 VUs  0m54.1s/1m0s  2.00 iters/s
+
+running (1m04.0s), 00/05 VUs, 111 complete and 0 interrupted iterations
+gate   [  92% ] 00/05 VUs  0m55.1s/1m0s  2.00 iters/s
+
+running (1m05.0s), 00/05 VUs, 113 complete and 0 interrupted iterations
+gate   [  93% ] 00/05 VUs  0m56.1s/1m0s  2.00 iters/s
+
+running (1m06.0s), 00/05 VUs, 115 complete and 0 interrupted iterations
+gate   [  95% ] 00/05 VUs  0m57.1s/1m0s  2.00 iters/s
+
+running (1m07.0s), 00/05 VUs, 117 complete and 0 interrupted iterations
+gate   [  97% ] 00/05 VUs  0m58.1s/1m0s  2.00 iters/s
+
+running (1m08.0s), 00/05 VUs, 119 complete and 0 interrupted iterations
+gate   [  98% ] 00/05 VUs  0m59.1s/1m0s  2.00 iters/s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:notifications_acknowledge}
+    ✓ 'p(95)<500' p(95)=0s
+
+    http_req_duration{name:notifications_list}
+    ✓ 'p(95)<500' p(95)=11.92ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+      {name:notifications_acknowledge}
+      ✓ 'rate<0.005' rate=0.00%
+
+      {name:notifications_list}
+      ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 639     9.269462/s
+    checks_succeeded...: 100.00% 639 out of 639
+    checks_failed......: 0.00%   0 out of 639
+
+    ✓ statistics_me 2xx
+    ✓ statistics_trend 2xx
+    ✓ tracking_list 2xx
+    ✓ statistics_global 2xx
+    ✓ notifications_list 2xx
+    ✓ tracking_create 2xx
+
+    HTTP
+    http_req_duration......................: avg=17.69ms p(50)=3.31ms  p(95)=11.9ms  p(99)=93.98ms max=1.82s  
+      { expected_response:true }...........: avg=17.69ms p(50)=3.31ms  p(95)=11.9ms  p(99)=93.98ms max=1.82s  
+      { name:notifications_acknowledge }...: avg=0s      p(50)=0s      p(95)=0s      p(99)=0s      max=0s     
+      { name:notifications_list }..........: avg=7.7ms   p(50)=6.71ms  p(95)=11.92ms p(99)=19.98ms max=24.93ms
+    http_req_failed........................: 0.00%  0 out of 664
+      { name:notifications_acknowledge }...: 0.00%  0 out of 0
+      { name:notifications_list }..........: 0.00%  0 out of 121
+    http_reqs..............................: 664    9.632117/s
+
+    EXECUTION
+    iteration_duration.....................: avg=24.94ms p(50)=21.62ms p(95)=51.08ms p(99)=65.34ms max=71.33ms
+    iterations.............................: 121    1.75525/s
+    vus....................................: 0      min=0        max=0
+    vus_max................................: 5      min=5        max=5
+
+    NETWORK
+    data_received..........................: 560 kB 8.1 kB/s
+    data_sent..............................: 540 kB 7.8 kB/s
+
+
+
+
+running (1m08.9s), 00/05 VUs, 121 complete and 0 interrupted iterations
+gate ✓ [ 100% ] 00/05 VUs  1m0s  2.00 iters/s
