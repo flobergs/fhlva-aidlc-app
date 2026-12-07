@@ -453,7 +453,13 @@ Befund:
 
 Vorgehen wie in Schritt 7 und 9: zuerst Canary `v6` mit Flag und Cache nur im Canary (`canary.env`), Gate testet nur den Canary gegen das SLO 30 ms; bei gruen Promote (stabil `v6` mit Flag und Cache in `env`, Canary aus).
 
-Canary: _folgt._
+Vorher, unerwartet: prod-**Revision 18** (17:03:35 UTC), 3 min nach dem Promote von `v5` (Revision 17). `helm get values` Rev. 17 vs. 18: nur `canary.env: null` → `{}`. Gleiches Phaenomen wie Revision 9 in Schritt 9 (periodischer Server-Side-Apply des kustomize-controllers normalisiert den leeren Wert). Ein neuer Release heisst neuer Gate-Lauf: gruen, p95 6,4 ms gegen 25 ms. Log: [`gate-step10-5-prod-v5-rev18.log`](gate-step10-5-prod-v5-rev18.log).
+
+Canary: Commit `20f3d78` (`canary.enabled: true`, `tag: v6`, `canary.env`: Flag an + Cache 30 s; stabil bleibt `v5` ohne Flag). prod-Revision 19, Canary-Pod `…canary-56bc5bb856-btfcb` (`Feature LIVE_WARNINGS ON`), Gate 17:30:29 UTC `Succeeded` gegen den Canary-Service (`NOTIFICATIONS_URL=…-canary:8083`), `READY True`. `notifications_list` p50 5,81 ms, p95 **12,48 ms** ✓ `p(95)<30`, p99 18,25 ms, max 20,23 ms; `notifications_acknowledge` 18 Requests, p95 18 ms; 0 von 678 fehlgeschlagen. Log: [`gate-step10-6-prod-canary-v6-run1.log`](gate-step10-6-prod-canary-v6-run1.log). Gleiches Bild wie in staging (p95 13,95 ms).
+
+Promote: stabil `image.tag: v6`, Flag und Cache in `env` (gelten damit fuer alle Pods), `canary.enabled: false`, `canary.env: {}`.
+
+Ergebnis Promote: _folgt._
 
 ## Logs und Status spaeter nachsehen
 
