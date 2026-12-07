@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`) | staging 4–6 (2026-12-07) |
+| 10 Eigenes SLO brechen | `e50806d`, `ac7cd13`, `a67772f`, `fc56838` (10.1) | staging, prod | 10.1: `v4` Flag aus nach staging, Gate gruen; Cold-Start-Fix im k6-`setup()`; Baseline `notifications_list` p95 7,6 ms (`v4x`); 10.2 (`870009a`): Flag an in staging, p95 50,8 ms, Gate gruen | staging 4–7 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -218,7 +218,26 @@ Aenderung: staging `health-notification-service.env.FEATURE_LIVE_WARNINGS: "true
 
 **Vorhersage (vor dem Push festgehalten):** Mit dem frischen Laden der Warnungen statt der Rueckgabe eines (vom Scheduler) vorberechneten Wertes sollten die `GET /notifications/warnings`-Abfragen (`notifications_list`) eine hoehere Laufzeit haben.
 
-Ergebnis: _folgt nach dem Gate-Lauf._
+Ergebnis: Commit `870009a`, Flux-Abgleich 14:34 UTC, staging-Revision 7, neuer Pod `…6c979cb76-hzb6t` (Start 14:34:08 UTC), Gate 14:34:33 UTC `Succeeded`, **Gate gruen**.
+
+Gate-Log sichern: `kubectl logs -n beer-tracker-staging beer-tracker-k6-gate > docs/lab4/gate-step10-2-staging-v4x-flag.log`
+
+| Lauf | Schritt | Requests | p50 | p95 | p99 | max | Fehler |
+|---|---|---|---|---|---|---|---|
+| 10.1b `v4x`, Flag aus | `notifications_list` | 121 | 5,58 ms | 7,61 ms | 9,31 ms | 10,64 ms | 0 % |
+| 10.2 `v4x`, Flag an | `notifications_list` | 121 | **21,66 ms** | **50,76 ms** | 60,81 ms | 72,31 ms | 0 % |
+| 10.1b `v4x`, Flag aus | `notifications_acknowledge` | 0 | – | – | – | – | – |
+| 10.2 `v4x`, Flag an | `notifications_acknowledge` | **121** | 5,68 ms | 8,44 ms | 10,23 ms | 34,92 ms | 0 % |
+
+Gesamt: `http_req_failed` 0,00 % (0 von 781, vorher 662), Checks 756/756.
+
+Befund:
+
+- **Vorhersage bestaetigt:** `notifications_list` wird deutlich langsamer, p50 ca. Faktor 4 (5,6 → 21,7 ms), p95 ca. Faktor 6,7 (7,6 → 50,8 ms). Das ist mehr als in der Vorgabe (8 → 31 ms); der Tail waechst staerker als der Median.
+- **Der Gate faengt es nicht:** 50,8 ms liegt weit unter dem SLO p95 < 500 ms. Ein 6-fach langsamerer Endpunkt geht unbemerkt durch. Genau das ist der Ansatzpunkt fuer 10.4.
+- **Nicht vorhergesagt:** `notifications_acknowledge` bekommt erstmals Requests (121, eines pro Iteration). Mit Flag entstehen Warnungen sofort beim Abruf, also hat das Skript etwas zu quittieren. Das SLO `successfull-acknowledge-rate` wird damit erst jetzt wirksam getestet, und es ist gruen (0 % Fehler, p95 8,4 ms).
+- Mehr Requests gesamt (781 statt 662) durch die Quittierungen.
+
 
 ## Logs und Status spaeter nachsehen
 
