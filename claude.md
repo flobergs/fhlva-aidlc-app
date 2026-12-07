@@ -13,7 +13,7 @@ Nach jedem `minikube delete` oder Devcontainer-Rebuild:
 
 ## Naechster Schritt
 
-Lab 4 Schritte 1–10 sind erledigt (2026-12-07): staging (Rev. 12) und prod (Rev. 17) laufen `health-notification-service:v5` mit `FEATURE_LIVE_WARNINGS` aus und `statistics-service:v2`, beide HelmReleases `READY True`. SLO `notifications_list` p95 < 25 ms (`load/slo.json`). Offen: optional 10.6 (Stretch), A3 (Abgabeformat). Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
+Lab 4 Schritte 1–10 inkl. 10.6 sind erledigt (2026-12-07): prod (Rev. 17) laeuft `health-notification-service:v5` mit `FEATURE_LIVE_WARNINGS` aus, staging (Rev. 13) `v6` mit Flag an und Cache 30 s (`LIVE_WARNINGS_CACHE_SECONDS`); `statistics-service:v2`; beide HelmReleases `READY True`. SLO `notifications_list` p95 < 30 ms (`load/slo.json`). Offen: A3 (Abgabeformat); optional `v6` nach prod. Pause und Fortsetzen (Details: [`docs/lab4/setup_insights.md`](docs/lab4/setup_insights.md), Abschnitt „Pause“). Nie `minikube delete` oder „Rebuild Container“, sonst sind Cluster-Zustand und DNS-Fix weg.
 
 - Herunterfahren: `minikube stop`, dann VS Code schliessen. Optional Podman Desktop beenden oder `wsl --shutdown`.
 - Fortsetzen: Podman Desktop starten, VS Code oeffnen, „Reopen in Container“ (nicht Rebuild), dann im Devcontainer:
@@ -31,7 +31,7 @@ Verlauf der Uebung: [`docs/lab4/exercise_insights.md`](docs/lab4/exercise_insigh
 
 ## Offene Punkte Lab 4 (Stand 2026-12-01)
 
-**Hinweis an Claude:** Zu Beginn der naechsten Lab-4-Sitzung den Nutzer aktiv auf die noch offenen Punkte (A3, optional 10.6) hinweisen. Vor jedem weiteren Release Gate-Logs sichern: der Gate-Pod wird bei jedem Lauf ersetzt (`before-hook-creation`). Erledigte Punkte hier abhaken.
+**Hinweis an Claude:** Zu Beginn der naechsten Lab-4-Sitzung den Nutzer aktiv auf die noch offenen Punkte (A3) hinweisen. Vor jedem weiteren Release Gate-Logs sichern: der Gate-Pod wird bei jedem Lauf ersetzt (`before-hook-creation`). Erledigte Punkte hier abhaken.
 
 Rahmen: Jedes Teammitglied hat einen **eigenen Fork** mit eigenem Cluster. Pushes auf `flobergs/fhlva-aidlc-app` betreffen nur diesen Cluster, Abstimmung ueber Pushes ist nicht noetig. Gruppen-Service: `health-notification-service`, Flag `FEATURE_LIVE_WARNINGS` (Code schon im Fork, kein `git pull` noetig). Die Feature-Wirkung (~8 → ~31 ms auf `notifications_list`) liegt weit unter dem SLO p95 < 500 ms in `load/slo.json`: Der Gate bleibt gruen, Teil 10.4 (Gate verschaerfen) ist der Kern.
 
@@ -41,7 +41,7 @@ Rahmen: Jedes Teammitglied hat einen **eigenen Fork** mit eigenem Cluster. Pushe
 - [x] **A2 Rueckmeldung Schritte 1–4** an die Lehrveranstaltung (erledigt, bestaetigt 2026-12-07).
 - [ ] **A3 Abgabeformat klaeren:** Fuer Lab 4 liegt kein `Lab_4-SRE3.pdf` in `docs/` (Lab 1–3 haben eines). Falls es eine Lab-4-Aufgabe in Moodle/PDF gibt, deren Vorgaben gegen `docs/lab4/` pruefen. Inhaltlich sind Schritte 1–9 durch `setup_*.md`, `exercise_insights.md` und `helm_insights.md` abgedeckt. Schritt 5 (Umsehen) ist nur als erledigt vermerkt.
 
-### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`) — erledigt 2026-12-07 (10.1–10.5 + Doku; Verlauf und Zusammenfassung in `docs/lab4/exercise_insights.md`). Offen nur 10.6 (optional)
+### B. Schritt 10: eigenes SLO brechen (`docs/lab-4-slow-features.md`) — erledigt 2026-12-07 (10.1–10.5 + Doku; Verlauf und Zusammenfassung in `docs/lab4/exercise_insights.md`). 10.6 (Cache, `v6`) erledigt 2026-12-07, nur staging
 
 | Teil | Inhalt | Zeit |
 |---|---|---|

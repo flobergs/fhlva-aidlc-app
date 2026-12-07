@@ -12,7 +12,7 @@ Ausgangslage nach Schritt 1–5 (2026-11-27): beide Stages `READY True` mit Revi
 | 7 Canary in prod | `b039998` canary statistics-service v2 in prod | prod | stable `latest` + Canary `v2` | 3 (2026-11-30 12:30) |
 | 8 Kaputter Canary | `fcc2c7c` canary statistics-service v3 | prod | Gate rot, 2× Rollback, `Stalled` | 4–7 (2026-12-01 17:21–17:23) |
 | 9 Revert, promote/abort | `db57a6a` Revert "canary statistics-service v3" | prod | `READY True`; Promote `ca8c588`: nur noch stable `v2` | 8 Revert, 9 (siehe Befund), 10 Promote (2026-12-01 18:50) |
-| 10 Eigenes SLO brechen | 10.1 `e50806d`…`fc56838`, 10.2 `870009a`, 10.3 `7fb6ebf`, 10.4 `a65debd` `85c29ce` `984e1a8`, 10.5 `45a1900` `5bf41fa` `e02a943` `6c2a4b5` | staging, prod | Baseline p95 ca. 8 ms; Flag an 39–51 ms, Gate (500 ms) gruen; SLO 20 ms → Flag an 2× rot, `Stalled`; `v5` (2 statt 7 Aufrufe) + SLO 25 ms noch rot; **Ship the code, not the feature**: `v5` Flag aus, beide gruen | staging 12, prod 17 (2026-12-07) |
+| 10 Eigenes SLO brechen | 10.1 `e50806d`…`fc56838`, 10.2 `870009a`, 10.3 `7fb6ebf`, 10.4 `a65debd` `85c29ce` `984e1a8`, 10.5 `45a1900` `5bf41fa` `e02a943` `6c2a4b5` | staging, prod | Baseline p95 ca. 8 ms; Flag an 39–51 ms, Gate (500 ms) gruen; SLO 20 ms → Flag an 2× rot, `Stalled`; `v5` (2 statt 7 Aufrufe) + SLO 25 ms noch rot; **Ship the code, not the feature**: `v5` Flag aus, beide gruen ; 10.6 (`5d744bb`, `37d2f8b`): `v6` mit Cache 30 s, Flag an, SLO 30 ms, Gate gruen (p95 14 ms) | staging 13, prod 17 (2026-12-07) |
 
 ## Schritt 6: Release nach staging
 
@@ -429,7 +429,25 @@ Bewertung der SLO-Aenderung: 30 ms liegt ueber dem knappen Erwartungsbereich der
 
 SLO-Commit einzeln: `5d744bb`, ConfigMaps in staging und prod um 17:17 UTC auf `p95: 30`, kein Gate-Lauf.
 
-Ergebnis: _folgt._
+Ergebnis: Commit `37d2f8b` (Code `v6` + staging `v6`, Flag an, Cache 30 s), staging-Revision 13, Pod `…77d5c7b95c-7fk85` (`Feature LIVE_WARNINGS ON`), Gate 17:19:22 UTC `Succeeded`, **gruen beim ersten Versuch**, `READY True`. Log: [`gate-step10-6-staging-v6-run1.log`](gate-step10-6-staging-v6-run1.log).
+
+| Lauf | `notifications_list` Req. | p50 | p95 | p99 | max | `acknowledge` Req. / p95 |
+|---|---|---|---|---|---|---|
+| Flag aus (`v5`, 10.5) | 121 | 5,91 ms | 7,98 ms | 10,65 ms | 10,98 ms | 0 / – |
+| Flag an, 7 Aufrufe (`v4x`, 10.2) | 121 | 21,66 ms | 50,76 ms | 60,81 ms | 72,31 ms | 121 / 8,4 ms |
+| Flag an, 2 Aufrufe (`v5`, 10.5 Run 2) | 46 (Abbruch) | 16,79 ms | 39,35 ms ✗ | 51,08 ms | 51,19 ms | 45 / 15,3 ms |
+| **Flag an, 2 Aufrufe + Cache 30 s (`v6`)** | 121 | **6,46 ms** | **13,95 ms** ✓ | 18,93 ms | 19,93 ms | 14 / 15,8 ms |
+
+Gesamt 0 von 685 fehlgeschlagen, Checks 660/660.
+
+Befund:
+
+- **Besser als vorhergesagt:** p95 13,95 ms haelt sogar die alten Schwellen 20 und 25 ms ein. p50 liegt fast auf der Baseline ohne Flag (6,5 vs. 5,9 ms). Die SLO-Lockerung auf 30 ms war fuer `v6` nicht noetig.
+- Warum weniger langsame Requests als erwartet: Der Pod hat im Gate-Zeitraum nur 16 Warnungen angelegt (`Created … warning`, inkl. `setup()`), statt bei jedem Abruf eine neue (10.3: 115 in 2 min). Nach dem Quittieren entsteht die naechste Warnung erst bei der naechsten Bewertung, also hoechstens alle 30 s je Nutzer. Dadurch faellt auch `notifications_acknowledge` von 121 auf 14 Requests: Es gibt seltener etwas zu quittieren.
+- Fachliche Nebenwirkung, die eher gewollt ist: Eine quittierte Warnung taucht nicht sofort wieder auf, sondern fruehestens nach der Cache-Dauer.
+- prod bleibt unveraendert auf `v5` mit Flag aus.
+
+**Bewertung, kritischer Punkt (wichtig fuer die Abgabe):** Der gruene Gate belegt vor allem, dass der Cache **das Lastprofil des Gates** guenstig macht: 5 Testnutzer fragen ihre Warnungen etwa alle 2,5 s ab, fast jeder Abruf trifft den Cache. Echte Nutzer rufen ihre Warnungen selten auf; fuer sie ist fast jeder Abruf der erste seit 30 s und bleibt so langsam wie bei `v5` (ca. 17–40 ms). Der Gate wird gruen, das Nutzererlebnis aendert sich kaum. Lehre: Ein Lasttest muss das echte Nutzungsmuster abbilden (Abrufhaeufigkeit je Nutzer, Zahl der Nutzer), sonst misst er die Optimierung statt der Nutzererfahrung. **Nachhaltige Loesung:** die Bewertung aus dem Lese-Pfad nehmen, z. B. ereignisgesteuert beim Eintragen eines Biers (beer-tracking-service meldet „neuer Eintrag fuer Nutzer X“, notification bewertet dann genau diesen Nutzer). Dann sind Warnungen sofort aktuell und `GET /notifications/warnings` liest nur noch. Das braucht eine Schnittstelle zwischen zwei Services (Aufruf oder Nachricht) und ist deshalb nicht Teil dieser Uebung.
 
 ## Logs und Status spaeter nachsehen
 
